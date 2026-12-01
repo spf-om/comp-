@@ -1,0 +1,24 @@
+{
+ "rules":{
+  "rooms":{
+   "$room":{
+    ".read":"auth != null",
+    ".write":"auth != null && auth.token.email == 'admin@spf.gov.om'",
+    "players":{
+     "$uid":{
+      ".write":"auth != null && auth.uid == $uid && root.child('rooms').child($room).child('status').val() == 'lobby' && !data.exists()",
+      ".validate":"newData.hasChildren(['name','joinedAt']) && newData.numChildren() == 2 && newData.child('name').isString() && newData.child('name').val().length <= 22"
+     }
+    },
+    "answers":{
+     "$question":{
+      "$uid":{
+       ".write":"auth != null && auth.uid == $uid && root.child('rooms').child($room).child('status').val() == 'question' && !data.exists()",
+       ".validate":"newData.hasChildren(['choice','at']) && newData.numChildren() == 2 && newData.child('choice').isNumber() && newData.child('choice').val() >= 0 && newData.child('choice').val() <= 3"
+      }
+     }
+    }
+   }
+  }
+ }
+}
