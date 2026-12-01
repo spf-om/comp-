@@ -1,0 +1,42 @@
+{
+  "rules": {
+    "rooms": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.token.email == 'abdullahspf.911@gmail.com'"
+      }
+    },
+    "participants": {
+      "$code": {
+        ".read": "auth != null",
+        "$uid": {
+          ".write": "auth != null && auth.uid == $uid && root.child('rooms').child($code).child('status').val() == 'lobby' && !data.exists()",
+          ".validate": "newData.hasChildren(['name','joinedAt']) && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 22 && newData.child('joinedAt').isNumber()"
+        }
+      }
+    },
+    "answers": {
+      "$code": {
+        "$question": {
+          "$uid": {
+            ".read": "auth != null && (auth.token.email == 'abdullahspf.911@gmail.com' || auth.uid == $uid)",
+            ".write": "auth != null && auth.uid == $uid && auth.token.firebase.sign_in_provider == 'anonymous' && root.child('rooms').child($code).child('status').val() == 'question' && now <= root.child('rooms').child($code).child('deadline').val() && root.child('participants').child($code).child($uid).exists() && !data.exists()",
+            ".validate": "newData.hasChildren(['choice','at']) && newData.child('choice').isNumber() && newData.child('choice').val() >= 0 && newData.child('choice').val() <= 3 && newData.child('at').isNumber() && newData.child('at').val() <= now + 1000 && newData.child('at').val() >= now - 10000"
+          }
+        }
+      }
+    },
+    "answerKeys": {
+      "$code": {
+        ".read": "auth != null && auth.token.email == 'abdullahspf.911@gmail.com'",
+        ".write": "auth != null && auth.token.email == 'abdullahspf.911@gmail.com'"
+      }
+    },
+    "scores": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.token.email == 'abdullahspf.911@gmail.com'"
+      }
+    }
+  }
+}

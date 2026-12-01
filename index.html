@@ -1,92 +1,26 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#111a31">
-  <title>صندوق الحماية الاجتماعية | إدارة علاقات المتعاملين</title>
-  <link rel="stylesheet" href="style.css">
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#111a31">
+<title>منصة المسابقات التفاعلية | صندوق الحماية الاجتماعية</title>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="extra.css">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 </head>
 <body>
-<header class="topbar">
-  <div class="brand"><div class="mark">ص</div><div><strong>صندوق الحماية الاجتماعية</strong><small>قسم إدارة علاقات المتعاملين</small></div></div>
-  <div class="top-actions"><span id="connection" class="connection">● غير متصل</span><button class="btn ghost small" id="homeBtn">الرئيسية</button></div>
-</header>
+<header class="topbar"><div class="brand"><div class="mark">ص</div><div><strong>صندوق الحماية الاجتماعية</strong><small>منصة المسابقات التفاعلية</small></div></div><span id="connection" class="connection">● جارٍ الاتصال</span></header>
 <main>
-  <section id="home" class="screen active">
-    <div class="hero">
-      <div class="hero-copy"><span class="eyebrow">منصة التفاعل والتعلّم</span>
-        <h1>المعرفة تبدأ بسؤال،<br><em>والحماس يجمعنا!</em></h1>
-        <p>أنشئ مسابقة مباشرة، اعرض رمز QR على الشاشة، ودع المتعاملين أو المشاركين ينضمون من هواتفهم ويجيبون في الوقت الحقيقي.</p>
-        <div class="actions"><button class="btn primary" id="hostBtn">إنشاء مسابقة</button><button class="btn secondary" id="joinOpenBtn">الانضمام إلى مسابقة</button></div>
-      </div>
-      <div class="hero-art"><div class="glowball">؟</div><div class="float-chip chip-a">📱 امسح الرمز</div><div class="float-chip chip-b">🏆 تنافس مباشر</div></div>
-    </div>
-    <div class="feature-grid">
-      <article><b>📷 انضمام عبر QR</b><p>امسح الرمز بكاميرا الهاتف للدخول مباشرة إلى غرفة المسابقة.</p></article>
-      <article><b>⚡ نتائج مباشرة</b><p>تظهر الإجابات والنقاط ولوحة الترتيب لحظياً على شاشة مقدم المسابقة.</p></article>
-      <article><b>⏱️ تحدٍ زمني</b><p>مؤقت لكل سؤال ونقاط إضافية للاستجابة الصحيحة الأسرع.</p></article>
-    </div>
-    <p class="notice">تحتاج النسخة الجماعية إلى إعداد Firebase مرة واحدة وربط المشروع به. تعليمات الإعداد موجودة في ملف README.</p>
-  </section>
-
-  <section id="join" class="screen narrow">
-    <div class="panel center"><div class="emoji">🚀</div><h2>الانضمام إلى المسابقة</h2><p class="muted">أدخل رمز الغرفة الذي يظهر على شاشة مقدم المسابقة.</p>
-      <label>رمز المسابقة</label><input id="roomCodeInput" class="big-input" maxlength="6" placeholder="مثال: A7K2Q" autocomplete="off">
-      <label>اسمك</label><input id="playerNameInput" class="big-input" maxlength="22" placeholder="اكتب اسمك">
-      <button class="btn primary full" id="joinBtn">انضم الآن</button><p id="joinError" class="error"></p>
-    </div>
-  </section>
-
-  <section id="hostSetup" class="screen">
-    <div class="section-title"><div><span class="eyebrow">لوحة مقدم المسابقة</span><h2>إعداد التحدي</h2></div><button class="btn ghost" data-go="home">رجوع</button></div>
-    <div class="panel">
-      <label>عنوان المسابقة</label><input id="quizTitle" class="big-input" value="تحدي المعرفة">
-      <div class="two-col"><div><label>وقت السؤال (ثانية)</label><input id="secondsInput" type="number" min="5" max="90" value="20" class="big-input"></div><div><label>عدد الأسئلة</label><div id="questionCount" class="count-pill">3 أسئلة</div></div></div>
-      <div id="editorQuestions"></div>
-      <div class="actions wrap"><button class="btn secondary" id="addQuestionBtn">＋ إضافة سؤال</button><button class="btn primary" id="createRoomBtn">إنشاء غرفة وعرض QR</button></div>
-      <p id="setupError" class="error"></p>
-    </div>
-  </section>
-
-  <section id="lobby" class="screen">
-    <div class="section-title"><div><span class="eyebrow">غرفة المسابقة</span><h2 id="lobbyTitle">بانتظار المشاركين</h2></div><span class="room-code" id="roomCode">------</span></div>
-    <div class="lobby-grid">
-      <div class="panel center qr-panel"><h3>امسح الرمز للانضمام</h3><div id="qr"></div><p class="muted">أو أدخل رمز الغرفة:</p><strong class="code-large" id="codeLarge"></strong><button class="btn secondary small" id="copyLinkBtn">نسخ رابط الانضمام</button></div>
-      <div class="panel"><div class="section-title"><h3>المشاركون <span id="playerCount">0</span></h3><span class="live">● مباشر</span></div><div id="lobbyPlayers" class="player-list"><p class="muted">بانتظار أول مشارك...</p></div><button class="btn primary full" id="startGameBtn" disabled>ابدأ المسابقة</button><p class="muted tiny">يجب انضمام مشارك واحد على الأقل.</p></div>
-    </div>
-  </section>
-
-  <section id="playerWait" class="screen narrow">
-    <div class="panel center"><div class="emoji">🙌</div><span class="live">تم الانضمام بنجاح</span><h2 id="welcomeName"></h2><p class="muted">أنت داخل المسابقة. انتظر مقدم المسابقة حتى يبدأ السؤال.</p><div class="waiting-dots">● ● ●</div><div id="playerWaitStatus" class="muted"></div></div>
-  </section>
-
-  <section id="hostGame" class="screen">
-    <div class="game-top"><div><span class="eyebrow">السؤال الحالي</span><h2 id="hostQuestionNo">السؤال 1</h2></div><div class="timer" id="hostTimer">20</div></div>
-    <div class="progress"><div id="hostProgress"></div></div>
-    <div class="panel"><h1 id="hostQuestion" class="question-text"></h1><div class="answer-grid host-answers" id="hostAnswers"></div>
-      <div class="live-stats"><span id="answeredCount">0 إجابة</span><span id="hostPlayerCount">0 مشارك</span></div>
-      <div id="hostFeedback" class="center muted"></div>
-      <button class="btn primary full" id="nextQuestionBtn" hidden>السؤال التالي ←</button>
-    </div>
-    <div class="panel"><div class="section-title"><h3>الترتيب المباشر</h3><span class="live">● مباشر</span></div><div id="liveLeaderboard"></div></div>
-  </section>
-
-  <section id="playerGame" class="screen narrow">
-    <div class="panel center"><div class="game-top"><span class="live">● مباشر</span><div class="timer" id="playerTimer">20</div></div><div class="progress"><div id="playerProgress"></div></div>
-      <p class="muted" id="playerQuestionNo"></p><h2 id="playerQuestion" class="player-question"></h2>
-      <div class="answer-grid player-answers" id="playerAnswers"></div><div id="playerFeedback" class="feedback"></div><p class="muted tiny">نقاطك: <b id="myScore">0</b></p>
-    </div>
-  </section>
-
-  <section id="final" class="screen narrow">
-    <div class="panel center"><div class="emoji">🏆</div><span class="eyebrow">انتهى التحدي</span><h1>أحسنتم!</h1><p class="muted" id="finalTitle"></p><div id="finalBoard"></div><button class="btn primary full" id="newQuizBtn">إنشاء مسابقة جديدة</button></div>
-  </section>
+<section id="joinScreen" class="screen active narrow"><div class="panel center"><span class="eyebrow">شارك وتعلّم وتحدّ</span><div class="emoji">🏆</div><h2>الانضمام إلى المسابقة</h2><p class="muted">أدخل رمز الغرفة واسمك للانضمام إلى التحدي المباشر.</p>
+<label for="roomCode">رمز المسابقة</label><input id="roomCode" class="big-input" maxlength="6" placeholder="مثال: A7K2Q" autocomplete="off">
+<label for="playerName">اسم المشارك</label><input id="playerName" class="big-input" maxlength="22" placeholder="اكتب اسمك">
+<button id="joinBtn" class="btn primary full">انضم الآن</button><p id="joinError" class="error"></p></div></section>
+<section id="waitScreen" class="screen narrow"><div class="panel center"><div class="emoji">🙌</div><span class="live">تم الانضمام بنجاح</span><h2 id="welcome"></h2><p id="waitMessage" class="muted">بانتظار بدء المسابقة من المنظم.</p><div class="waiting-dots">● ● ●</div></div></section>
+<section id="lessonScreen" class="screen narrow"><div class="panel"><span class="eyebrow">فقرة معرفية</span><h2 id="lessonTitle"></h2><p id="lessonText" class="lesson-copy"></p><div id="lessonExample" class="example-box"></div><p class="muted center">استعد للسؤال التالي!</p></div></section>
+<section id="questionScreen" class="screen narrow"><div class="panel center"><div class="game-top"><span class="live">● سؤال مباشر</span><div id="timer" class="timer">20</div></div><div class="progress"><div id="progress"></div></div><p id="questionNo" class="muted"></p><h2 id="questionText" class="player-question"></h2><div id="answers" class="answer-grid player-answers"></div><p id="feedback" class="feedback"></p><p class="muted tiny">نقاطك: <b id="score">0</b></p></div></section>
+<section id="reviewScreen" class="screen narrow"><div class="panel center"><div class="emoji">✨</div><h2>انتهى السؤال</h2><p id="reviewText" class="muted"></p><p id="reviewScore"></p><p class="muted">انتظر الفقرة التالية.</p></div></section>
+<section id="finalScreen" class="screen narrow"><div class="panel center"><div class="emoji">🏆</div><h1>أحسنتم!</h1><p id="finalTitle" class="muted"></p><div id="finalBoard"></div></div></section>
 </main>
-<footer>صندوق الحماية الاجتماعية · قسم إدارة علاقات المتعاملين</footer>
-<script src="firebase-config.js"></script>
-<script src="app.js"></script>
+<footer>صندوق الحماية الاجتماعية · قسم إدارة علاقات المتعاملين · <a href="admin.html">دخول المنظم</a></footer>
+<script src="firebase-config.js"></script><script src="join.js"></script>
 </body></html>
