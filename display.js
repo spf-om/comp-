@@ -17,7 +17,7 @@ function render(){
   if(fresh){
     lastState=phase;document.body.dataset.phase=state;window.fxScene(state==="lesson"?"lobby":state);
     if(state==="question"){window.fxEvent("start");window.fxEvent("countdown");}
-    if(state==="review"){const entries=Object.values(answers[index]||{}),correct=entries.filter(a=>+a.choice===+(room.reveal?.correctIndex)).length;window.fxEvent("reveal",{correct,total:entries.length});window.fxEvent("review");}
+    if(state==="review"){const entries=Object.values(answers[index]||{}),correct=entries.filter(a=>+a.choice===+(room.reveal?.correctIndex)).length;window.fxEvent("reveal",{correct,total:entries.length});if(correct)window.fxEvent("correct");if(entries.length>correct)window.fxEvent("wrong");window.fxEvent("review");}
     if(state==="finished"){window.fxEvent("win");window.confetti();}
   }
   if(state==="lobby"){
