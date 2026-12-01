@@ -27,4 +27,5 @@ jobs:
           test -s admin.html
           test -s display.html
           test -s firebase-config.js
-          test -s style.css\n          test -s experience.css
+          test -s style.css
+          test -s experience.css
