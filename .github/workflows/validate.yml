@@ -1,0 +1,30 @@
+name: Validate quiz app
+on:
+  push:
+    branches:
+      - feature/admin-participant-separation
+  pull_request:
+    branches:
+      - main
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check JavaScript syntax
+        run: |
+          for file in admin.js join.js display.js app.js; do
+            node --check "$file"
+          done
+      - name: Validate Firebase rules JSON
+        run: python -m json.tool database.rules.json > /dev/null
+      - name: Check required pages and assets
+        run: |
+          test -s index.html
+          test -s admin.html
+          test -s display.html
+          test -s firebase-config.js
+          test -s style.css
