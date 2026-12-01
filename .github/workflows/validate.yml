@@ -16,7 +16,7 @@ jobs:
           node-version: 20
       - name: Check JavaScript syntax
         run: |
-          for file in admin.js join.js display.js app.js; do
+          for file in admin.js join.js display.js fx.js app.js; do
             node --check "$file"
           done
       - name: Validate Firebase rules JSON
