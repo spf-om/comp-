@@ -4,7 +4,7 @@ window.trackOffset=db=>db.ref(".info/serverTimeOffset").on("value",s=>{window.SR
 window.esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const FX={ctx:null,master:null,bedTimer:null,padGain:null,padOsc:[],scene:"lobby",urgent:99,lastUrgent:99,ready:false,step:0,lastEvent:0,firstButtonGesture:false};
 window.fxOn=()=>{try{return localStorage.getItem("spf-fx-muted")!=="1";}catch(e){return true;}};
-window.fxVolume=()=>{try{const n=Number(localStorage.getItem("spf-fx-volume"));return Number.isFinite(n)?Math.max(0,Math.min(1,n)):.62;}catch(e){return .62;}};
+window.fxVolume=()=>{try{const raw=localStorage.getItem("spf-fx-volume");if(raw===null)return .62;const n=Number(raw);return Number.isFinite(n)?Math.max(0,Math.min(1,n)):.62;}catch(e){return .62;}};
 function fxContext(){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;if(!FX.ctx){FX.ctx=new C();FX.master=FX.ctx.createGain();FX.master.gain.value=window.fxOn()?window.fxVolume():0;FX.master.connect(FX.ctx.destination);}return FX.ctx;}
 function fxSetMaster(){if(!FX.ctx||!FX.master)return;FX.master.gain.setTargetAtTime(window.fxOn()?window.fxVolume():0,FX.ctx.currentTime,.08);}
 function fxEnsurePad(){const c=fxContext();if(!c||FX.padOsc.length)return;FX.padGain=c.createGain();FX.padGain.gain.value=0;FX.padGain.connect(FX.master);[98,147,196].forEach((f,i)=>{const o=c.createOscillator(),g=c.createGain();o.type=i===0?"sine":"triangle";o.frequency.value=f;g.gain.value=i===0?.34:.13;o.connect(g);g.connect(FX.padGain);o.start();FX.padOsc.push(o);});}
@@ -18,7 +18,7 @@ window.fxUnlock=unlockFx;
 window.fxSetVolume=v=>{const n=Math.max(0,Math.min(1,Number(v)||0));try{localStorage.setItem("spf-fx-volume",String(n));}catch(e){}fxSetMaster();};
 window.toggleFx=()=>{try{localStorage.setItem("spf-fx-muted",window.fxOn()?"1":"0");}catch(e){}fxSetMaster();if(window.fxOn())unlockFx();else fxStopBed();return window.fxOn();};
 window.fxScene=scene=>{if(FX.scene===scene)return;FX.scene=scene;FX.urgent=99;FX.lastUrgent=99;fxTunePad();fxStartBed();};
-window.fxUrgency=seconds=>{const n=Math.max(0,Math.ceil(seconds));if(n===FX.lastUrgent)return;FX.lastUrgent=n;if(n===0&&FX.lastUrgent===0)return;if(n===0&&FX.ready)window.fxEvent("timeout");if(n<=5&&n>0){fxTone(740+(5-n)*75,.095,"square",.075);if(n<=3)fxTone(185,.12,"sine",.035,.02);}if(n>5)FX.urgent=99;else FX.urgent=n;};
+window.fxUrgency=seconds=>{const n=Math.max(0,Math.ceil(seconds));if(n===FX.lastUrgent)return;FX.lastUrgent=n;if(n===0&&FX.ready)window.fxEvent("timeout");if(n<=5&&n>0){fxTone(740+(5-n)*75,.095,"square",.075);if(n<=3)fxTone(185,.12,"sine",.035,.02);}if(n>5)FX.urgent=99;else FX.urgent=n;};
 window.fxEvent=(event,data={})=>{if(!window.fxOn())return;const c=fxContext();if(!c||c.state!=="running")return;switch(event){
 case "join":fxTone(660,.12,"sine",.14);fxTone(880,.2,"sine",.13,.1);break;
 case "answer":{const now=Date.now();if(now-FX.lastEvent<105)return;FX.lastEvent=now;fxTone(560,.075,"sine",.065);break;}
