@@ -21,7 +21,7 @@
           "$uid": {
             ".read": "auth != null && (auth.token.email == 'abdullahspf.911@gmail.com' || auth.uid == $uid)",
             ".write": "auth != null && auth.uid == $uid && auth.token.firebase.sign_in_provider == 'anonymous' && root.child('rooms').child($code).child('status').val() == 'question' && now <= root.child('rooms').child($code).child('deadline').val() && root.child('participants').child($code).child($uid).exists() && !data.exists()",
-            ".validate": "newData.hasChildren(['choice','at']) && newData.child('choice').isNumber() && newData.child('choice').val() >= 0 && newData.child('choice').val() <= 3 && newData.child('at').isNumber() && newData.child('at').val() <= now + 1000 && newData.child('at').val() >= now - 10000"
+            ".validate": "newData.hasChildren(['choice','at']) && newData.child('choice').isNumber() && newData.child('choice').val() >= 0 && newData.child('choice').val() <= 3 && newData.child('at').isNumber() && newData.child('at').val() == now"
           }
         }
       }
