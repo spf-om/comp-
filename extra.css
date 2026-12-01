@@ -4,3 +4,32 @@
 .screen.active{animation:fade .35s}@keyframes fade{from{opacity:0;transform:translateY(8px)}}
 .answer-btn{animation:pop .35s both}@keyframes pop{from{opacity:0;transform:scale(.92)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* Live auditorium experience */
+.display-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.audio-button{background:linear-gradient(120deg,#d8b45a,#f0d58b);color:#173b42;padding:9px 15px;border-radius:12px;font-size:13px;box-shadow:0 6px 18px #d8b45a25}
+.volume-control{display:flex;align-items:center;gap:7px;color:#d6e8e2;font-size:12px;margin:0}
+.volume-control input{width:92px;accent-color:#d8b45a;cursor:pointer}
+.audio-hint{font-size:11px;color:#9dc8bd}
+.display-hero{position:relative;overflow:hidden}
+.display-hero:before{content:"";position:absolute;inset:-45%;pointer-events:none;background:conic-gradient(from 0deg,transparent,#28b89b0d,transparent,#e1bc640d,transparent);animation:arenaGlow 24s linear infinite}
+.display-hero>*{position:relative;z-index:1}
+.display-page[data-phase="lobby"] .display-hero{border-color:#d8b45a55;box-shadow:0 0 65px #d8b45a12,0 18px 55px #03141b44}
+.display-page[data-phase="question"] .display-hero{border-color:#20a99570;box-shadow:0 0 65px #20a99516,0 18px 55px #03141b44}
+.display-page[data-phase="review"] .display-hero{border-color:#e5c36d70;box-shadow:0 0 65px #e5c36d18,0 18px 55px #03141b44}
+.display-page[data-phase="finished"] .display-hero{border-color:#e5c36d;box-shadow:0 0 85px #e5c36d25,0 18px 55px #03141b44}
+.lobby-pin{animation:pinReveal .8s cubic-bezier(.2,.8,.2,1) both}
+.lobby-pulse{margin:18px auto 0;color:#f0cf78;font-weight:800;animation:softPulse 2s ease-in-out infinite}
+.reveal-option{animation:optionArrive .55s cubic-bezier(.2,.8,.2,1) both}
+.reveal-option:nth-child(2){animation-delay:.08s}.reveal-option:nth-child(3){animation-delay:.16s}.reveal-option:nth-child(4){animation-delay:.24s}
+.display-page .leader-row{animation:boardArrive .42s ease both}
+.display-page .leader-row:first-child{box-shadow:inset -4px 0 #d8b45a}
+.display-page .pd{animation:podiumReveal .8s cubic-bezier(.2,.8,.2,1) both}
+.display-page .p1{animation-delay:.25s}.display-page .p2{animation-delay:.5s}
+@keyframes arenaGlow{to{transform:rotate(360deg)}}
+@keyframes pinReveal{from{opacity:0;transform:translateY(20px) scale(.88)}to{opacity:1;transform:none}}
+@keyframes softPulse{50%{opacity:.62;transform:scale(1.025)}}
+@keyframes optionArrive{from{opacity:0;transform:translateY(22px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes boardArrive{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
+@keyframes podiumReveal{from{opacity:0;transform:translateY(75px) scale(.92)}to{opacity:1;transform:none}}
+@media(max-width:760px){.display-tools{gap:6px}.audio-hint{display:none}.volume-control input{width:65px}.audio-button{padding:8px 10px}}
+@media(prefers-reduced-motion:reduce){.display-hero:before,.lobby-pulse{animation:none!important}.reveal-option,.display-page .leader-row,.display-page .pd{animation:none!important}}
