@@ -28,3 +28,4 @@ jobs:
           test -s display.html
           test -s firebase-config.js
           test -s style.css
+          test -s experience.css

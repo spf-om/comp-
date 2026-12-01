@@ -1,14 +1,31 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#102b38">
-<title>صندوق الحماية الاجتماعية — قسم إدارة علاقات المتعاملين</title>
-<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="extra.css">
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#071a20">
+<title>صندوق الحماية الاجتماعية — ساحة التحدي</title>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="extra.css"><link rel="stylesheet" href="experience.css">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
 <body class="display-page">
-<header class="topbar site-header"><div class="brand"><div class="mark">ص</div><div><strong>صندوق الحماية الاجتماعية</strong><small>قسم إدارة علاقات المتعاملين</small></div></div><div class="display-tools"><strong id="displayCode" class="room-code"></strong><button id="fxb" class="audio-button" type="button">🔇 تشغيل الصوت</button><label class="volume-control" aria-label="مستوى الصوت">🔉 <input id="fxVolume" type="range" min="0" max="100" value="62"></label><span id="audioHint" class="audio-hint">اضغط لتفعيل الصوت</span></div></header>
-<main><section class="panel center display-hero"><span id="displayStatus" class="eyebrow">بانتظار المسابقة</span><h1 id="displayTitle">مسابقة تفاعلية</h1><div id="displayLesson" class="lesson-copy"></div><div id="lobbyBox"></div><h2 id="displayQuestion" class="question-text">بانتظار بدء السؤال</h2><div id="displayAnswers" class="answer-grid"></div><div class="live-stats"><span id="displayCount">0 مشارك</span><span id="displayTimer" class="timer"></span></div></section><section class="panel"><h2>لوحة المتصدرين</h2><div id="displayBoard"></div></section></main>
+<header class="topbar site-header">
+  <div class="brand"><div class="mark">ص</div><div><strong>صندوق الحماية الاجتماعية</strong><small>ساحة التحدي · تجربة مسابقات مباشرة</small></div></div>
+  <div class="display-tools"><strong id="displayCode" class="room-code"></strong><button id="fxb" class="audio-button" type="button">🔊 تفعيل الأجواء</button><label class="volume-control" aria-label="مستوى الصوت">🔉 <input id="fxVolume" type="range" min="0" max="100" value="62"></label><span id="audioHint" class="audio-hint">الصوت غير مفعل بعد</span></div>
+</header>
+<main class="arena-layout">
+  <section class="arena-main">
+    <div class="arena-kicker"><span id="displayStatus" class="arena-live-tag">بانتظار المسابقة</span><span class="arena-code">SPF · LIVE ARENA</span></div>
+    <div class="arena-heading"><span class="eyebrow">تحدّى معرفتك · اصنع الفارق</span><h1 id="displayTitle">ساحة التحدي</h1><div id="displayLesson" class="arena-lesson"></div><div id="lobbyBox" class="lobby-panel"></div><div id="lobbyPlayers" class="lobby-players"></div><h2 id="displayQuestion" class="question-text arena-question">استعد للتحدي</h2><div id="displayAnswers" class="answer-grid arena-answers"></div></div>
+    <div class="arena-bottom"><span class="arena-count"><span id="displayCount">0 مشارك</span><span>·</span><span>المنافسة مباشرة</span></span><span id="displayTimer" class="timer arena-timer"></span></div>
+  </section>
+  <aside class="arena-side">
+    <section class="arena-side-card"><div class="arena-side-title"><h2>لوحة الصدارة</h2><span>LIVE RANKING</span></div><div id="displayBoard"><p class="muted">بانتظار المشاركين...</p></div></section>
+    <section class="arena-side-card"><div class="arena-side-title"><h2>لحظات المنافسة</h2><span>ARENA FEED</span></div><div id="arenaFeed"><p class="muted">ستظهر هنا التفاعلات المباشرة للمشاركين.</p></div></section>
+  </aside>
+</main>
+<div id="arenaToast" class="arena-toast" aria-live="polite"><strong></strong><span></span></div>
 <footer>صندوق الحماية الاجتماعية · قسم إدارة علاقات المتعاملين</footer>
 <script src="firebase-config.js"></script><script src="fx.js"></script><script src="display.js"></script>
 </body></html>
