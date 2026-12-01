@@ -3,7 +3,7 @@
   "rooms":{
    "$room":{
     ".read":"auth != null",
-    ".write":"auth != null && auth.token.email == 'admin@spf.gov.om'",
+    ".write":"auth != null && auth.token.email == 'abdullahspf.911@gmail.com'",
     "players":{
      "$uid":{
       ".write":"auth != null && auth.uid == $uid && root.child('rooms').child($room).child('status').val() == 'lobby' && !data.exists()",
