@@ -419,3 +419,20 @@ input::placeholder,textarea::placeholder{color:#83a69e!important}
 @media (prefers-reduced-motion: reduce) {
   .arena-feed-item,.arena-side .leader-row,.lobby-players .chip { animation: none !important; }
 }
+
+/* Saved project library */
+.project-library{max-width:900px;margin:0 auto 18px;text-align:right}
+.project-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.project-head h2{margin:0;font-size:clamp(20px,3vw,28px)}
+.project-head p{margin:5px 0}
+.project-actions{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.project-actions #saveStatus{flex-basis:100%;text-align:center;min-height:20px;font-size:13px}
+.project-list{display:grid;gap:10px;margin-top:14px}
+.saved-project{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px;border:1px solid #6ca99a35;border-radius:16px;background:#0d2b35a8}
+.saved-meta{display:flex;flex-direction:column;gap:5px;min-width:0}
+.saved-meta b{font-size:16px;overflow-wrap:anywhere}
+.saved-meta small{color:#b3c9c6}
+.saved-actions{display:flex;gap:6px;flex-wrap:wrap}
+.saved-actions button{padding:8px 12px;font-size:13px}
+.saved-actions .danger{color:#ffb2b2;border-color:#a95b6570}
+@media(max-width:600px){.project-head,.saved-project{align-items:stretch;flex-direction:column}.saved-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.saved-actions button{padding:9px 5px}.project-actions>*{flex:1}}
