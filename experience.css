@@ -236,3 +236,48 @@ input::placeholder,textarea::placeholder{color:#83a69e!important}
   .participant-page #app .ans { font-size: 15px !important; min-height: 64px !important; padding: 12px !important; }
   .participant-page #app .q { font-size: 20px !important; }
 }
+
+
+/* FIX: organizer live question preview on phones */
+@media (max-width: 760px) {
+  .admin-page #run { display:grid!important; grid-template-columns:minmax(0,1fr)!important; gap:14px!important; width:100%!important; }
+  .admin-page #run #stage {
+    display:flex!important; flex-direction:column!important; align-items:stretch!important;
+    grid-column:1!important; grid-row:auto!important; width:100%!important; min-width:0!important;
+    max-width:100%!important; padding:20px 15px!important; gap:10px!important; text-align:center!important;
+  }
+  .admin-page #run #stage .top {
+    display:flex!important; flex-wrap:wrap!important; justify-content:space-between!important;
+    align-items:center!important; gap:8px 12px!important; width:100%!important; font-size:12px!important;
+  }
+  .admin-page #run #stage .top b { font-size:30px!important; min-width:38px!important; }
+  .admin-page #run #stage .bar { display:block!important; width:100%!important; margin:4px 0 8px!important; }
+  .admin-page #run #stage h2.q, .admin-page #run #stage .q {
+    display:block!important; float:none!important; position:static!important; order:2!important;
+    width:100%!important; max-width:100%!important; min-width:0!important; margin:10px 0 16px!important;
+    padding:0 2px!important; font-size:clamp(23px,6vw,31px)!important; line-height:1.65!important;
+    text-align:center!important; overflow-wrap:anywhere!important; word-break:normal!important;
+  }
+  .admin-page #run #stage .bar { order:1!important; }
+  .admin-page #run #stage .opts {
+    display:grid!important; grid-template-columns:minmax(0,1fr)!important; grid-auto-flow:row!important;
+    gap:10px!important; order:3!important; width:100%!important; min-width:0!important; margin:0!important;
+  }
+  .admin-page #run #stage .ans {
+    display:flex!important; position:relative!important; float:none!important; width:100%!important;
+    min-width:0!important; min-height:70px!important; height:auto!important; margin:0!important;
+    padding:14px 12px!important; border-radius:15px!important; font-size:clamp(16px,4.3vw,19px)!important;
+    line-height:1.5!important; text-align:center!important; white-space:normal!important; overflow-wrap:anywhere!important;
+  }
+  .admin-page #run #next, .admin-page #run .editor-return, .admin-page #run #fin {
+    grid-column:1!important; grid-row:auto!important; width:100%!important; min-width:0!important;
+  }
+  .admin-page #run #next button, .admin-page #run .editor-return button, .admin-page #run #fin button {
+    width:100%!important; min-height:50px!important;
+  }
+}
+@media (max-width:380px) {
+  .admin-page #run #stage { padding:17px 12px!important; }
+  .admin-page #run #stage .top { font-size:11px!important; }
+  .admin-page #run #stage .ans { min-height:64px!important; }
+}
