@@ -31,7 +31,7 @@ function render(){
   const state=room.status,index=room.current||0,q=state==="lobby"||state==="finished"?null:room.questions?.[index],lb=$("lobbyBox"),phase=state+"|"+index,fresh=phase!==lastState;
   if(fresh){
     lastState=phase;document.body.dataset.phase=state;window.fxScene(state==="lesson"?"lobby":state);
-    if(state==="question"){window.fxEvent("start");window.fxEvent("countdown");announceArena("بدأ التحدي","السؤال "+(index+1));}
+    if(state==="question"){window.fxEvent("questionStart");window.fxEvent("countdown");announceArena("بدأ التحدي","السؤال "+(index+1));}
     if(state==="review"){const entries=Object.values(answers[index]||{}),correct=entries.filter(a=>+a.choice===+(room.reveal?.correctIndex)).length;window.fxEvent("reveal",{correct,total:entries.length});if(correct&&correct>=entries.length-correct)window.fxEvent("correct");else if(entries.length>correct)window.fxEvent("wrong");announceArena("تم كشف الإجابة","الإجابات الصحيحة: "+correct+" من "+entries.length);}
     if(state==="finished"){window.fxEvent("win");window.confetti();announceArena("انتهت المسابقة","تهانينا للفائزين وأصحاب المراكز الأولى");}
   }
