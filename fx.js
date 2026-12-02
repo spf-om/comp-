@@ -3,7 +3,7 @@ window.SRV=0;
 window.srvNow=()=>Date.now()+window.SRV;
 window.trackOffset=db=>db.ref(".info/serverTimeOffset").on("value",s=>{window.SRV=s.val()||0;});
 window.esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const FX={ctx:null,master:null,bedTimer:null,padGain:null,padFilter:null,padOsc:[],padVoiceGains:[],scene:"lobby",urgent:99,lastUrgent:99,ready:false,step:0,lastEvent:0,clickBound:false};
+const FX={ctx:null,master:null,bedTimer:null,padGain:null,padFilter:null,padOsc:[],padVoiceGains:[],scene:"lobby",urgent:99,lastUrgent:99,ready:false,step:0,lastEvent:0,clickBound:false,pending:[]};
 const fxIsDisplay=()=>!!(document.body&&document.body.classList.contains("display-page"));
 window.fxOn=()=>{try{return localStorage.getItem("spf-fx-muted")!=="1";}catch(e){return true;}};
 window.fxVolume=()=>{try{const raw=localStorage.getItem("spf-fx-volume");if(raw===null)return .62;const n=Number(raw);return Number.isFinite(n)?Math.max(0,Math.min(1,n)):.62;}catch(e){return .62;}};
@@ -16,13 +16,13 @@ function fxTunePad(){if(!FX.ready||!FX.padGain)return;const chords={lobby:[130.8
 function fxStopBed(){if(FX.bedTimer){clearTimeout(FX.bedTimer);FX.bedTimer=null;}}
 function fxBedTick(){if(!fxIsDisplay()||!window.fxOn()||!FX.ready||!["lobby","question","review","finished"].includes(FX.scene))return;const c=fxContext();if(!c||c.state!=="running")return;const patterns={lobby:[523.25,659.25,783.99,659.25,587.33,698.46,880,698.46],question:[440,523.25,659.25,587.33,392,493.88,587.33,523.25],review:[523.25,659.25,783.99,880,783.99,659.25],finished:[659.25,783.99,987.77,1046.5,987.77,880,1046.5,1318.5]},p=patterns[FX.scene]||patterns.lobby,n=p[FX.step++%p.length],scale=FX.scene==="question"?(FX.urgent<=5?.8:.3):FX.scene==="finished"?.72:.52;fxTone(n,.68,"sine",.035*scale);fxTone(n*2,.34,"triangle",.01*scale,.1);if(FX.step%4===0)fxTone(FX.scene==="question"?110:98,.8,"sine",.014*scale);FX.bedTimer=setTimeout(fxBedTick,FX.scene==="question"?(FX.urgent<=5?480:1100):FX.scene==="lobby"?900:720);}
 function fxStartBed(){fxStopBed();if(fxIsDisplay()&&FX.ready&&window.fxOn())fxBedTick();}
-async function unlockFx(){try{const c=fxContext();if(!c)return false;if(c.state!=="running")await c.resume();FX.ready=c.state==="running";fxSetMaster();if(FX.ready&&fxIsDisplay()){fxEnsurePad();fxTunePad();fxStartBed();}const hint=document.getElementById("audioHint"),button=document.getElementById("fxb");if(hint&&FX.ready)hint.textContent="الصوت جاهز";if(button){button.textContent=window.fxOn()?"🔊 الصوت يعمل":"🔇 تشغيل الصوت";button.setAttribute("aria-pressed",String(window.fxOn()));}return FX.ready;}catch(e){FX.ready=false;return false;}}
+async function unlockFx(){try{const c=fxContext();if(!c)return false;if(c.state!=="running")await c.resume();FX.ready=c.state==="running";fxSetMaster();if(FX.ready&&fxIsDisplay()){fxEnsurePad();fxTunePad();fxStartBed();}if(FX.ready&&FX.pending.length){const q=FX.pending.splice(0);q.forEach(([ev,data])=>window.fxEvent(ev,data));}const hint=document.getElementById("audioHint"),button=document.getElementById("fxb");if(hint&&FX.ready)hint.textContent="الصوت جاهز";if(button){button.textContent=window.fxOn()?"🔊 الصوت يعمل":"🔇 تشغيل الصوت";button.setAttribute("aria-pressed",String(window.fxOn()));}return FX.ready;}catch(e){FX.ready=false;return false;}}
 window.fxUnlock=unlockFx;
 window.fxSetVolume=v=>{const n=Math.max(0,Math.min(1,Number(v)||0));try{localStorage.setItem("spf-fx-volume",String(n));}catch(e){}fxSetMaster();};
 window.toggleFx=()=>{try{localStorage.setItem("spf-fx-muted",window.fxOn()?"1":"0");}catch(e){}fxSetMaster();if(window.fxOn())unlockFx();else fxStopBed();return window.fxOn();};
 window.fxScene=scene=>{if(FX.scene===scene)return;FX.scene=scene;FX.urgent=99;FX.lastUrgent=99;fxTunePad();fxStartBed();};
 window.fxUrgency=seconds=>{const n=Math.max(0,Math.ceil(seconds));if(n===FX.lastUrgent)return;FX.lastUrgent=n;if(n===0)window.fxEvent("timeout");if(n<=5&&n>0)window.fxEvent("countdownTick",{n});if(n>5)FX.urgent=99;else FX.urgent=n;fxTunePad();};
-window.fxEvent=(event,data={})=>{if(!window.fxOn()||!FX.ready)return;switch(event){
+window.fxEvent=(event,data={})=>{if(!window.fxOn())return;if(!FX.ready){if(FX.pending.length<4)FX.pending.push([event,data]);return;}switch(event){
 case "tap":fxTone(920,.055,"sine",.055);break;
 case "login":fxChord([392,523.25,659.25],.12,"triangle",.075,.045);break;
 case "add":fxChord([587.33,783.99,1046.5],.12,"sine",.08,.05);break;
