@@ -405,3 +405,17 @@ input::placeholder,textarea::placeholder{color:#83a69e!important}
   body.display-page #displayQuestion.arena-question { font-size:23px!important; }
   body.display-page #displayAnswers.arena-answers .answer-btn { min-height:62px!important; font-size:16px!important; }
 }
+
+
+/* Performance guard: reduce expensive blur layers on smaller devices */
+@media (max-width: 760px) {
+  .box,.panel,.feature-grid article,.site-header,.topbar,
+  .arena-side-card,.arena-main {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  body:after,.arena-main:after { filter: none !important; opacity: .35; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .arena-feed-item,.arena-side .leader-row,.lobby-players .chip { animation: none !important; }
+}
