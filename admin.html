@@ -12,13 +12,13 @@
 </head>
 <body class="admin-page">
 <header class="site-header">
-  <div class="br"><span class="mk" aria-hidden="true">ص</span><div class="brand-copy"><b>صندوق الحماية الاجتماعية</b><small>قسم إدارة علاقات المتعاملين</small></div></div>
+  <div class="br"><div class="brand-copy"><b>صندوق الحماية الاجتماعية</b><small>قسم إدارة علاقات المتعاملين</small></div></div>
   <div class="header-actions"><span id="code" class="gold"></span><button id="fxb" class="ghost sound-toggle" type="button" aria-label="تشغيل أو كتم المؤثرات الصوتية">🔊 الصوت</button><button id="out" class="ghost" hidden>خروج</button></div>
 </header>
 <main class="app-main">
-<section id="login" class="box login-box"><div class="welcome-mark" aria-hidden="true">ص</div><p class="eyebrow">منصة المسابقات التفاعلية</p><h1>مرحباً بك</h1><p class="mut">تسجيل دخول المنظم</p><input id="em" type="email" value="abdullahspf.911@gmail.com" autocomplete="username"><input id="pw" type="password" placeholder="كلمة المرور" autocomplete="current-password"><button class="go" id="lg" style="width:100%">دخول</button><p id="le" class="err"></p></section>
+<section id="login" class="box login-box"><p class="eyebrow">منصة المسابقات التفاعلية</p><h1>مرحباً بك</h1><p class="mut">تسجيل دخول المنظم</p><input id="em" type="email" value="abdullahspf.911@gmail.com" autocomplete="username"><input id="pw" type="password" placeholder="كلمة المرور" autocomplete="current-password"><button class="go" id="lg" style="width:100%">دخول</button><p id="le" class="err"></p></section>
 <section id="edit" hidden><div class="box"><input id="title" placeholder="اسم المسابقة" value="تحدي المعرفة"><label>مدة السؤال (ثانية)</label><input id="sec" type="number" min="5" max="120" value="20"></div><div id="qlist"></div><div class="row"><button id="add" class="ghost">＋ سؤال</button><button id="create" class="go">إنشاء المسابقة</button></div><p id="err" class="err"></p></section>
-<section id="run" hidden><div id="qrBox"><div id="qr" class="qr"></div><p class="mut">امسح الرمز للانضمام</p><button id="copy" class="ghost">نسخ الرابط</button></div><div id="stage"></div><div class="row"><button id="next" class="go"></button></div><div id="fin" class="row" hidden><button id="again" class="go">إعادة المسابقة</button><button id="back" class="ghost">لوحة التحكم</button></div></section>
+<section id="run" hidden><div id="qrBox"><div id="qr" class="qr"></div><p class="mut">امسح الرمز للانضمام</p><button id="copy" class="ghost">نسخ الرابط</button></div><div id="stage"></div><div class="row"><button id="next" class="go"></button></div><div class="row editor-return"><button id="editQuestions" class="ghost" type="button">إنهاء الجلسة والعودة لإعداد مسابقة جديدة</button></div><div id="fin" class="row" hidden><button id="again" class="go">إعادة المسابقة</button><button id="back" class="ghost">لوحة التحكم</button></div></section>
 </main>
 <footer class="site-footer">صندوق الحماية الاجتماعية <span>·</span> قسم إدارة علاقات المتعاملين</footer>
 <script src="firebase-config.js"></script><script src="fx.js"></script><script src="admin.js"></script>
