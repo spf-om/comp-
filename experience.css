@@ -113,3 +113,8 @@ input::placeholder,textarea::placeholder{color:#83a69e!important}
 @media(max-width:1000px){.arena-layout{grid-template-columns:1fr}.arena-side{display:grid;grid-template-columns:1fr 1fr}.arena-main{min-height:640px}}
 @media(max-width:680px){.display-page main{padding:12px}.arena-main{padding:22px 16px;min-height:590px;border-radius:22px}.arena-side{display:flex}.arena-answers{grid-template-columns:1fr 1fr;gap:8px}.arena-answers .answer-btn{min-height:96px;font-size:16px}.arena-question{font-size:30px!important}.arena-bottom{font-size:11px}.arena-toast{top:80px}}
 @media(prefers-reduced-motion:reduce){.arena-live-tag:before,.lobby-pulse,.display-page[data-phase="question"] .arena-timer{animation:none!important}}
+/* Organizer recovery path and text-only identity */
+.admin-page .editor-return{grid-column:2;justify-content:stretch;margin:0}
+.admin-page .editor-return button{width:100%;min-height:48px;border-style:dashed}
+.admin-page .br{min-width:0}
+@media(max-width:760px){.admin-page .editor-return{grid-column:1}}
