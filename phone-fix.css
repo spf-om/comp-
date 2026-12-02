@@ -1,0 +1,10 @@
+/* phone-fix.css — بعد experience.css مباشرة */
+/* 1) السبب الرئيسي: #app هو نفسه .app-main وقد صار display:flex بصف أفقي،
+      فتتجاور عناصر السؤال (المؤقت/الشريط/النص/الخيارات) جنباً إلى جنب بدل أن تتراص. */
+.participant-page #app.app-main{flex-direction:column!important;align-items:center!important}
+.participant-page #app>*{width:100%;max-width:620px;margin-inline:auto;flex:0 0 auto}
+/* 2) عمود واحد حتى 760px بدل 600px */
+@media(max-width:760px){.participant-page #app .opts{grid-template-columns:minmax(0,1fr)!important}}
+/* 3) تمييز الخيار المختار بعد الإجابة */
+.participant-page #app .ans:disabled:not(.pick){opacity:.4!important}
+.participant-page #app .ans.pick{opacity:1!important}
