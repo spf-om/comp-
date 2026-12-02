@@ -2,6 +2,7 @@ name: Validate quiz app
 on:
   push:
     branches:
+      - main
       - feature/admin-participant-separation
   pull_request:
     branches:
