@@ -118,3 +118,17 @@ input::placeholder,textarea::placeholder{color:#83a69e!important}
 .admin-page .editor-return button{width:100%;min-height:48px;border-style:dashed}
 .admin-page .br{min-width:0}
 @media(max-width:760px){.admin-page .editor-return{grid-column:1}}
+
+/* Official SPF brand lockup — bilingual logo + refined department signature */
+.site-header{min-height:82px!important;padding:12px clamp(18px,3.2vw,48px)!important}
+.site-header .br,.display-page .brand{display:flex!important;align-items:center!important;gap:17px!important;min-width:0}
+.spf-logo{display:block;width:clamp(145px,15vw,190px);height:62px;object-fit:contain;object-position:right center;filter:drop-shadow(0 4px 14px #0004)}
+.brand-divider{width:1px;height:42px;background:linear-gradient(180deg,transparent,#d9bd75 20%,#6de0c0 80%,transparent);flex:0 0 1px}
+.brand-copy{display:flex;flex-direction:column;gap:6px;min-width:0;text-align:right}
+.brand-copy b,.brand-copy strong{display:block;color:#f5f4e9!important;font-size:clamp(14px,1.3vw,19px)!important;font-weight:800!important;line-height:1.5;letter-spacing:0!important}
+.brand-copy small{display:block;color:#82cdb6!important;font-size:11px!important;font-weight:600;letter-spacing:.35px}
+.display-page .brand{gap:18px!important}
+.display-page .brand-copy strong{font-size:clamp(15px,1.5vw,21px)!important}
+.site-footer, .display-page footer{display:flex;justify-content:center;align-items:center;text-align:center;min-height:58px;font-size:11px!important;letter-spacing:.25px;color:#88aaa0!important}
+.site-footer:before,.display-page footer:before{content:"";width:22px;height:2px;border-radius:4px;background:linear-gradient(90deg,#e8c779,#6de0c0);margin-left:11px;opacity:.8}
+@media(max-width:620px){.site-header{gap:10px!important;min-height:72px!important;padding:10px 13px!important}.site-header .br,.display-page .brand{gap:10px!important}.spf-logo{width:112px;height:42px}.brand-divider{height:32px}.brand-copy b,.brand-copy strong{font-size:12px!important}.brand-copy small{font-size:9px!important}.sound-toggle,.audio-button{padding:8px 10px!important;font-size:11px!important}}
