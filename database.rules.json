@@ -2,13 +2,13 @@
   "rules": {
     "rooms": {
       "$code": {
-        ".read": "auth != null",
+        ".read": "auth != null && (auth.token.firebase.sign_in_provider == 'anonymous' || (auth.token.firebase.sign_in_provider == 'password' && root.child('rooms').child($code).child('ownerUid').val() == auth.uid) || (!root.child('rooms').child($code).child('ownerUid').exists() && auth.token.email == 'abdullahspf.911@gmail.com'))",
         ".write": "auth != null && auth.token.firebase.sign_in_provider == 'password' && ((newData.child('ownerUid').val() == auth.uid && (!data.exists() || data.child('ownerUid').val() == auth.uid)) || (data.exists() && !data.child('ownerUid').exists() && auth.token.email == 'abdullahspf.911@gmail.com'))"
       }
     },
     "participants": {
       "$code": {
-        ".read": "auth != null",
+        ".read": "auth != null && (auth.token.firebase.sign_in_provider == 'anonymous' || (auth.token.firebase.sign_in_provider == 'password' && root.child('rooms').child($code).child('ownerUid').val() == auth.uid) || (!root.child('rooms').child($code).child('ownerUid').exists() && auth.token.email == 'abdullahspf.911@gmail.com'))",
         "$uid": {
           ".write": "auth != null && auth.uid == $uid && root.child('rooms').child($code).child('status').val() == 'lobby' && !data.exists()",
           ".validate": "newData.hasChildren(['name','joinedAt']) && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 22 && newData.child('joinedAt').isNumber()"
@@ -35,7 +35,7 @@
     },
     "scores": {
       "$code": {
-        ".read": "auth != null",
+        ".read": "auth != null && (auth.token.firebase.sign_in_provider == 'anonymous' || (auth.token.firebase.sign_in_provider == 'password' && root.child('rooms').child($code).child('ownerUid').val() == auth.uid) || (!root.child('rooms').child($code).child('ownerUid').exists() && auth.token.email == 'abdullahspf.911@gmail.com'))",
         ".write": "auth != null && auth.token.firebase.sign_in_provider == 'password' && ((root.child('rooms').child($code).child('ownerUid').val() == auth.uid) || (!root.child('rooms').child($code).child('ownerUid').exists() && auth.token.email == 'abdullahspf.911@gmail.com'))"
       }
     },
