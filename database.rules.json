@@ -41,14 +41,14 @@
     },
     "savedProjects": {
       "$uid": {
-        ".read": "auth != null && auth.token.email == 'abdullahspf.911@gmail.com' && auth.uid == $uid",
-        ".write": "auth != null && auth.token.email == 'abdullahspf.911@gmail.com' && auth.uid == $uid"
+        ".read": "auth != null && auth.uid == $uid",
+        ".write": "auth != null && auth.uid == $uid"
       }
     },
     "drafts": {
       "$uid": {
-        ".read": "auth != null && auth.token.email == 'abdullahspf.911@gmail.com' && auth.uid == $uid",
-        ".write": "auth != null && auth.token.email == 'abdullahspf.911@gmail.com' && auth.uid == $uid"
+        ".read": "auth != null && auth.uid == $uid",
+        ".write": "auth != null && auth.uid == $uid"
       }
     }
   }
