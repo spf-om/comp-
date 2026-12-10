@@ -3,7 +3,7 @@
     "rooms": {
       "$code": {
         ".read": "auth != null",
-        ".write": "auth != null && auth.token.email == 'abdullahspf.911@gmail.com'"
+        ".write": "auth != null && auth.token.firebase.sign_in_provider == 'password' && ((newData.child('ownerUid').val() == auth.uid && (!data.exists() || data.child('ownerUid').val() == auth.uid)) || (data.exists() && !data.child('ownerUid').exists() && auth.token.email == 'abdullahspf.911@gmail.com'))"
       }
     },
     "participants": {
@@ -19,24 +19,24 @@
       "$code": {
         "$question": {
           "$uid": {
-            ".read": "auth != null && (auth.token.email == 'abdullahspf.911@gmail.com' || auth.uid == $uid)",
+            ".read": "auth != null && auth.uid == $uid",
             ".write": "auth != null && auth.uid == $uid && auth.token.firebase.sign_in_provider == 'anonymous' && root.child('rooms').child($code).child('status').val() == 'question' && now <= root.child('rooms').child($code).child('deadline').val() && root.child('participants').child($code).child($uid).exists() && !data.exists()",
             ".validate": "newData.hasChildren(['choice','at']) && newData.child('choice').isNumber() && newData.child('choice').val() >= 0 && newData.child('choice').val() <= 3 && newData.child('at').isNumber() && newData.child('at').val() == now"
           }
         },
-        ".read": "auth != null && auth.token.email == 'abdullahspf.911@gmail.com'"
+        ".read": "auth != null && ((auth.token.firebase.sign_in_provider == 'password' && root.child('rooms').child($code).child('ownerUid').val() == auth.uid) || (!root.child('rooms').child($code).child('ownerUid').exists() && auth.token.email == 'abdullahspf.911@gmail.com'))"
       }
     },
     "answerKeys": {
       "$code": {
-        ".read": "auth != null && auth.token.email == 'abdullahspf.911@gmail.com'",
-        ".write": "auth != null && auth.token.email == 'abdullahspf.911@gmail.com'"
+        ".read": "auth != null && ((auth.token.firebase.sign_in_provider == 'password' && root.child('rooms').child($code).child('ownerUid').val() == auth.uid) || (!root.child('rooms').child($code).child('ownerUid').exists() && auth.token.email == 'abdullahspf.911@gmail.com'))",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider == 'password' && ((root.child('rooms').child($code).child('ownerUid').val() == auth.uid) || (!root.child('rooms').child($code).child('ownerUid').exists() && auth.token.email == 'abdullahspf.911@gmail.com'))"
       }
     },
     "scores": {
       "$code": {
         ".read": "auth != null",
-        ".write": "auth != null && auth.token.email == 'abdullahspf.911@gmail.com'"
+        ".write": "auth != null && auth.token.firebase.sign_in_provider == 'password' && ((root.child('rooms').child($code).child('ownerUid').val() == auth.uid) || (!root.child('rooms').child($code).child('ownerUid').exists() && auth.token.email == 'abdullahspf.911@gmail.com'))"
       }
     },
     "savedProjects": {
