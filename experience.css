@@ -453,3 +453,6 @@ input::placeholder,textarea::placeholder{color:#83a69e!important}
 @media(max-width:600px){
   .display-page .qr-large,#qrBox #qr{width:210px!important;height:210px!important}
 }
+
+/* Multi-organizer account screens */
+.auth-switch{margin-top:16px;text-align:center}.text-action{border:0;background:transparent;color:var(--gold,#d9b45b);font:inherit;font-weight:700;cursor:pointer;padding:4px 6px}.text-action:hover{text-decoration:underline}#registerPane[hidden],#loginPane[hidden]{display:none!important}#organizerGreeting{font-size:.9rem;margin-inline:8px}
