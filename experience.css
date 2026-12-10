@@ -436,3 +436,20 @@ input::placeholder,textarea::placeholder{color:#83a69e!important}
 .saved-actions button{padding:8px 12px;font-size:13px}
 .saved-actions .danger{color:#ffb2b2;border-color:#a95b6570}
 @media(max-width:600px){.project-head,.saved-project{align-items:stretch;flex-direction:column}.saved-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.saved-actions button{padding:9px 5px}.project-actions>*{flex:1}}
+
+/* QR alignment: identical white frame and centered QR on projector and organizer */
+#qrBox #qr,.display-page .qr-large{
+  width:210px!important;height:210px!important;min-width:210px;min-height:210px;
+  box-sizing:border-box!important;padding:10px!important;margin:16px auto!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  background:#fff!important;border:0!important;border-radius:14px!important;
+  overflow:hidden!important;line-height:0!important;
+}
+#qrBox #qr img,#qrBox #qr canvas,.display-page .qr-large img,.display-page .qr-large canvas{
+  display:block!important;width:190px!important;height:190px!important;
+  max-width:190px!important;max-height:190px!important;object-fit:contain!important;
+  margin:0!important;padding:0!important;flex:0 0 190px!important;
+}
+@media(max-width:600px){
+  .display-page .qr-large,#qrBox #qr{width:210px!important;height:210px!important}
+}
