@@ -446,7 +446,7 @@ input::placeholder,textarea::placeholder{color:#83a69e!important}
   overflow:hidden!important;line-height:0!important;
 }
 #qrBox #qr img,#qrBox #qr canvas,.display-page .qr-large img,.display-page .qr-large canvas{
-  display:block!important;width:190px!important;height:190px!important;
+  width:190px!important;height:190px!important;
   max-width:190px!important;max-height:190px!important;object-fit:contain!important;
   margin:0!important;padding:0!important;flex:0 0 190px!important;
 }
