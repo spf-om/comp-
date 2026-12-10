@@ -13,10 +13,26 @@
 <body class="admin-page">
 <header class="site-header">
   <div class="br"><img class="spf-logo" src="assets/spf-logo.png" alt="شعار صندوق الحماية الاجتماعية"><div class="brand-copy"><b>قسم إدارة علاقات المتعاملين</b><small>منصة المسابقات التفاعلية</small></div></div>
-  <div class="header-actions"><span id="code" class="gold"></span><button id="fxb" class="ghost sound-toggle" type="button" aria-label="تشغيل أو كتم المؤثرات الصوتية">🔊 الصوت</button><button id="out" class="ghost" hidden>خروج</button></div>
+  <div class="header-actions"><span id="organizerGreeting" class="mut"></span><span id="code" class="gold"></span><button id="fxb" class="ghost sound-toggle" type="button" aria-label="تشغيل أو كتم المؤثرات الصوتية">🔊 الصوت</button><button id="out" class="ghost" hidden>خروج</button></div>
 </header>
 <main class="app-main">
-<section id="login" class="box login-box"><p class="eyebrow">منصة المسابقات التفاعلية</p><h1>مرحباً بك</h1><p class="mut">تسجيل دخول المنظم</p><input id="em" type="email" value="abdullahspf.911@gmail.com" autocomplete="username"><input id="pw" type="password" placeholder="كلمة المرور" autocomplete="current-password"><button class="go" id="lg" style="width:100%">دخول</button><p id="le" class="err"></p></section>
+<section id="login" class="box login-box">
+<p class="eyebrow">منصة المسابقات التفاعلية</p><h1>مرحباً بك</h1>
+<div id="loginPane"><p class="mut">تسجيل دخول المنظّم</p>
+<input id="em" type="email" placeholder="البريد الإلكتروني" autocomplete="username">
+<input id="pw" type="password" placeholder="كلمة المرور" autocomplete="current-password">
+<button class="go" id="lg" style="width:100%">دخول</button>
+<p class="mut auth-switch">ليس لديك حساب؟ <button id="showRegister" class="text-action" type="button">إنشاء حساب منظّم جديد</button></p>
+</div>
+<div id="registerPane" hidden><p class="mut">إنشاء حساب منظّم جديد</p>
+<input id="regName" type="text" maxlength="60" placeholder="الاسم الكامل" autocomplete="name">
+<input id="regEm" type="email" placeholder="البريد الإلكتروني" autocomplete="email">
+<input id="regPw" type="password" placeholder="كلمة المرور (6 أحرف على الأقل)" autocomplete="new-password">
+<input id="regPw2" type="password" placeholder="تأكيد كلمة المرور" autocomplete="new-password">
+<button class="go" id="register" style="width:100%">إنشاء الحساب</button>
+<p class="mut auth-switch">لديك حساب بالفعل؟ <button id="showLogin" class="text-action" type="button">تسجيل الدخول</button></p>
+</div>
+<p id="le" class="err" role="alert"></p></section>
 <section id="edit" hidden><section class="box project-library"><div class="project-head"><div><p class="eyebrow">مكتبة المنظّم</p><h2>مسابقاتي المحفوظة</h2><p class="mut">احفظ قوالب مسابقاتك وافتحها أو انسخها في أي وقت.</p></div><button id="refreshProjects" class="ghost" type="button">↻ تحديث</button></div><div id="projectList" class="project-list"><p class="mut">جارٍ تحميل المسابقات المحفوظة…</p></div></section><div class="box"><div class="project-actions"><button id="saveProject" class="go" type="button">حفظ المسابقة</button><button id="newProject" class="ghost" type="button">مسابقة جديدة</button><span id="saveStatus" class="mut" aria-live="polite"></span></div><input id="title" placeholder="اسم المسابقة" value="تحدي المعرفة"><label>مدة السؤال (ثانية)</label><input id="sec" type="number" min="5" max="120" value="20"></div><div id="qlist"></div><div class="row"><button id="add" class="ghost">＋ سؤال</button><button id="create" class="go">إنشاء المسابقة</button></div><p id="err" class="err"></p></section>
 <section id="run" hidden><div id="qrBox"><div id="qr" class="qr"></div><p class="mut">امسح الرمز للانضمام</p><button id="copy" class="ghost">نسخ الرابط</button></div><div id="stage"></div><div class="row"><button id="next" class="go"></button></div><div class="row editor-return"><button id="editQuestions" class="ghost" type="button">إنهاء الجلسة والعودة لإعداد مسابقة جديدة</button></div><div id="fin" class="row" hidden><button id="again" class="go">إعادة المسابقة</button><button id="back" class="ghost">لوحة التحكم</button></div></section>
 </main>
