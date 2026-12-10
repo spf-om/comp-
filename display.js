@@ -36,7 +36,7 @@ function render(){
     if(state==="finished"){window.fxEvent("win");window.confetti();announceArena("انتهت المسابقة","تهانينا للفائزين وأصحاب المراكز الأولى");}
   }
   if(state==="lobby"){
-    if(!lb.dataset.on){lb.dataset.on="1";lb.innerHTML='<div class="pin lobby-pin">'+esc(code)+'</div><div id="dq" class="qr-large"></div><p class="muted">امسح الرمز للانضمام إلى المسابقة</p><div class="lobby-pulse">استعدوا… التحدي على وشك البدء</div>';const u=new URL("index.html",location.href);u.searchParams.set("room",code);new QRCode($("dq"),{text:u.toString(),width:190,height:190});}
+    if(!lb.dataset.on){lb.dataset.on="1";lb.innerHTML='<div class="pin lobby-pin">'+esc(code)+'</div><div id="dq" class="qr-large"></div><p class="muted">امسح الرمز للانضمام إلى المسابقة</p><div class="lobby-pulse">استعدوا… التحدي على وشك البدء</div>';const u=new URL("index.html",location.href);u.searchParams.set("room",code);new QRCode($("dq"),{text:u.toString(),width:190,height:190,correctLevel:QRCode.CorrectLevel.H});}
     $("displayQuestion").textContent="بانتظار بدء المسابقة";$("displayAnswers").innerHTML="";
   }else if(state==="finished"){
     $("displayQuestion").textContent="🏆 لحظة التتويج";$("displayAnswers").innerHTML="";$("displayLesson").textContent="";podium();
