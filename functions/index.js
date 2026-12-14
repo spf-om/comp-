@@ -130,6 +130,15 @@ exports.requestOrganizerAccess = onCall(async request => {
   return { status: "pending" };
 });
 
+exports.listRoleRequests = onCall(async request => {
+  const auth = requireAuth(request);
+  await requireAnyRole(auth.uid, ["system_admin"]);
+  const snap = await db().ref("roleRequests").orderByChild("status").equalTo("pending").limitToFirst(100).get();
+  const requests = [];
+  snap.forEach(child => requests.push({ uid: child.key, ...child.val() }));
+  return { requests };
+});
+
 exports.assignUserRole = onCall(async request => {
   const auth = requireAuth(request);
   await requireAnyRole(auth.uid, ["system_admin"]);
