@@ -105,6 +105,7 @@
           <p id="createError" class="exam-error"></p>
         </form>
       </section>
+      ${currentRole === "system_admin" ? `<section class="exam-panel"><div class="exam-section-head"><h2>طلبات اعتماد المنظمين</h2><button type="button" class="exam-secondary" id="refreshRequests">تحديث الطلبات</button></div><div id="roleRequestList">جارٍ تحميل الطلبات…</div></section>` : ""}
       <section class="exam-panel exam-list-panel"><div class="exam-section-head"><h2>الاختبارات</h2><button type="button" class="exam-secondary" id="refreshExams">تحديث</button></div><div id="examList">جارٍ تحميل الاختبارات…</div></section>
       <section class="exam-panel" id="sessionPanel" hidden></section>`;
     if (!["system_admin","exam_manager","exam_organizer"].includes(currentRole)) {
@@ -114,6 +115,8 @@
     document.getElementById("addQuestion").addEventListener("click", addQuestion);
     document.getElementById("createExamForm").addEventListener("submit", createExam);
     document.getElementById("refreshExams").addEventListener("click", loadExams);
+    const refreshRequests = document.getElementById("refreshRequests");
+    if (refreshRequests) { refreshRequests.addEventListener("click", loadRoleRequests); loadRoleRequests(); }
   }
 
   function addQuestion() {
@@ -159,8 +162,13 @@
         description: document.getElementById("examDescription").value.trim(),
         durationMinutes: Number(document.getElementById("examDuration").value)
       };
+      const questions = collectQuestions();
+      if (!questions.length || questions.some(q => !q.prompt || !Number.isInteger(q.points) || q.points < 1 ||
+          (q.type === "multiple_choice" && (q.options.length < 2 || q.options.length > 6 || !Number.isInteger(q.correctOptionIndex) || q.correctOptionIndex < 0 || q.correctOptionIndex >= q.options.length)))) {
+        throw new Error("أكمل بيانات جميع الأسئلة والخيارات وحدد الإجابة الصحيحة قبل الحفظ.");
+      }
       const created = await call("createExamDraft")(payload);
-      await call("saveExamDraft")({ examId: created.data.examId, ...payload, questions: collectQuestions() });
+      await call("saveExamDraft")({ examId: created.data.examId, ...payload, questions });
       renderMessage("تم حفظ مسودة الاختبار بنجاح.", "success");
       event.currentTarget.reset();
       document.getElementById("questionBuilder").innerHTML = "";
@@ -171,6 +179,37 @@
       document.getElementById("createError").textContent = error.message || "تعذر حفظ الاختبار.";
     } finally {
       button.disabled = false;
+    }
+  }
+
+  async function loadRoleRequests() {
+    const list = document.getElementById("roleRequestList");
+    if (!list || currentRole !== "system_admin") return;
+    list.textContent = "جارٍ تحميل الطلبات…";
+    try {
+      const result = await call("listRoleRequests")();
+      const requests = result.data.requests || [];
+      if (!requests.length) { list.innerHTML = '<p class="exam-muted">لا توجد طلبات معلقة.</p>'; return; }
+      list.innerHTML = requests.map(item => `
+        <article class="exam-list-item">
+          <div><b>${esc(item.displayName || "منظم جديد")}</b><small>${esc(item.email || "")} · UID: ${esc(item.uid)}</small></div>
+          <div class="exam-list-actions">
+            <button class="exam-primary" data-approve-user="${esc(item.uid)}">اعتماد كمنظم</button>
+            <button class="exam-secondary" data-reject-user="${esc(item.uid)}">رفض</button>
+          </div>
+        </article>`).join("");
+      list.querySelectorAll("[data-approve-user]").forEach(button => button.addEventListener("click", async () => {
+        button.disabled = true;
+        try { await call("assignUserRole")({ uid: button.dataset.approveUser, role: "exam_organizer", active: true }); await loadRoleRequests(); }
+        catch (error) { renderMessage(error.message, "error"); button.disabled = false; }
+      }));
+      list.querySelectorAll("[data-reject-user]").forEach(button => button.addEventListener("click", async () => {
+        button.disabled = true;
+        try { await call("assignUserRole")({ uid: button.dataset.rejectUser, role: "exam_organizer", active: false }); await loadRoleRequests(); }
+        catch (error) { renderMessage(error.message, "error"); button.disabled = false; }
+      }));
+    } catch (error) {
+      list.textContent = "تعذر تحميل الطلبات: " + (error.message || "");
     }
   }
 
