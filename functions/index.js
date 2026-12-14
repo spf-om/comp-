@@ -210,7 +210,7 @@ exports.getMyExamAccess = onCall(async request => {
 });
 
 function normalizeEmployeeNumber(value) {
-  return cleanString(value, 64).replace(/[\\s-]/g, "").toUpperCase();
+  return cleanString(value, 64).replace(/[\s-]/g, "").toUpperCase();
 }
 
 function employeeHash(value) {
@@ -466,7 +466,7 @@ exports.submitExamAttempt = onCall(async request => {
   if (!sessionSnap.exists() || !keySnap.exists()) throw new HttpsError("not-found", "بيانات جلسة الاختبار غير مكتملة.");
   const questions = sessionSnap.val().questions;
   const keys = keySnap.val();
-  if (Object.keys(answers).some(k => !/^\\d+$/.test(k) || Number(k) >= questions.length)) {
+  if (Object.keys(answers).some(k => !/^\d+$/.test(k) || Number(k) >= questions.length)) {
     throw new HttpsError("invalid-argument", "تحتوي الإجابات على سؤال غير موجود.");
   }
   let autoScore = 0;
