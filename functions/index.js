@@ -504,7 +504,7 @@ exports.submitExamAttempt = onCall(async request => {
       createdAt: ServerValue.TIMESTAMP
     });
   }
-  return { status: "submitted", autoScore, gradingStatus: hasManual ? "pending_manual" : "auto_graded" };
+  return { status: "submitted", message: "تم تسليم إجابتك بنجاح. ستُعلن النتيجة بعد اعتمادها." };
 });
 
 exports.assignExamGrader = onCall(async request => {
