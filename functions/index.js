@@ -434,6 +434,10 @@ exports.approveExam = onCall(async request => {
   if (!snap.exists() || snap.val().status !== "pending_review") {
     throw new HttpsError("failed-precondition", "الاختبار غير موجود أو ليس بانتظار المراجعة.");
   }
+  const reviewerRole = await getActiveRole(auth.uid);
+  if (reviewerRole.role !== "system_admin" && snap.val().submittedForReviewBy === auth.uid) {
+    throw new HttpsError("permission-denied", "يجب أن يعتمد الاختبار مستخدم مختلف عن منشئه أو مرسله للمراجعة.");
+  }
   await examRef.update({
     status: "approved",
     approvedBy: auth.uid,
@@ -556,7 +560,7 @@ exports.saveExamAttemptProgress = onCall(async request => {
     throw new HttpsError("failed-precondition", "انتهى وقت المحاولة.");
   }
   const sessionSnap = await db().ref("examPublicSessions/" + attempt.sessionId).get();
-  if (!sessionSnap.exists()) throw new HttpsError("not-found", "جلسة الاختبار غير موجودة.");
+  if (!sessionSnap.exists() || sessionSnap.val().status !== "open") throw new HttpsError("failed-precondition", "جلسة الاختبار مغلقة.");
   const questions = sessionSnap.val().questions;
   const normalized = {};
   for (const [indexText, raw] of Object.entries(answers)) {
@@ -790,8 +794,19 @@ exports.closeExamSession = onCall(async request => {
   }
   if (session.status === "closed") return { status: "closed" };
   await sessionRef.update({ status: "closed", closedAt: ServerValue.TIMESTAMP, closedBy: auth.uid });
-  await writeAudit(auth.uid, "exam_session_closed", "exam_session", sessionId);
-  return { status: "closed" };
+  const attemptsSnap = await db().ref("examAttempts").orderByChild("sessionId").equalTo(sessionId).get();
+  const now = Date.now();
+  const pending = [];
+  attemptsSnap.forEach(child => {
+    const attempt = child.val();
+    if (attempt.status === "in_progress") pending.push({ id: child.key, ...attempt });
+  });
+  for (const attempt of pending) {
+    await db().ref("examAttempts/" + attempt.id).update({ expiresAt: now });
+    await finalizeExpiredAttempt(attempt.id, { ...attempt, expiresAt: now });
+  }
+  await writeAudit(auth.uid, "exam_session_closed", "exam_session", sessionId, { attemptsFinalized: pending.length });
+  return { status: "closed", attemptsFinalized: pending.length };
 });
 
 async function finalizeExpiredAttempt(attemptId, attempt) {
