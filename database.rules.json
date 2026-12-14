@@ -120,6 +120,12 @@
     "examParticipationIndex": {
       ".read": false,
       ".write": false
+    },
+    "examPublicResults": {
+      "$sessionId": {
+        ".read": "auth != null && data.child('published').val() == true",
+        ".write": false
+      }
     }
   }
 }
