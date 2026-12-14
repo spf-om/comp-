@@ -60,7 +60,7 @@
       if (!auth.currentUser) await auth.signInAnonymously();
       const result = await functions.httpsCallable("beginExamAttempt")({ sessionId, employeeNumber });
       activeAttempt = result.data;
-      localStorage.setItem(storageKey, activeAttempt.attemptId);
+      try { localStorage.setItem(storageKey, activeAttempt.attemptId); } catch (error) {}
       renderAttempt();
     } catch (error) {
       showError("startError", error.message || "تعذر بدء الاختبار. تحقق من الرقم الوظيفي ورمز الاختبار.");
