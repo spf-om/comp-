@@ -3,12 +3,14 @@
 const { initializeApp } = require("firebase-admin/app");
 const { getDatabase, ServerValue } = require("firebase-admin/database");
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
-const { defineString } = require("firebase-functions/params");
+const { defineString, defineSecret } = require("firebase-functions/params");
+const crypto = require("node:crypto");
 const { setGlobalOptions } = require("firebase-functions/v2");
 
 initializeApp();
 setGlobalOptions({ region: "us-central1", maxInstances: 10 });
 
+const employeeIdHmacSecret = defineSecret("EMPLOYEE_ID_HMAC_SECRET");
 const systemAdminUidsParam = defineString("SYSTEM_ADMIN_UIDS", {
   default: "",
   description: "Comma-separated Firebase Auth UIDs for the initial SPF system administrators."
@@ -205,4 +207,302 @@ exports.getMyExamAccess = onCall(async request => {
     role: role ? role.role : null,
     requestStatus: requestSnap.exists() ? requestSnap.val().status : "not_requested"
   };
+});
+
+function normalizeEmployeeNumber(value) {
+  return cleanString(value, 64).replace(/[\\s-]/g, "").toUpperCase();
+}
+
+function employeeHash(value) {
+  const secret = employeeIdHmacSecret.value();
+  if (!secret || secret.length < 32) {
+    throw new HttpsError("failed-precondition", "لم تتم تهيئة مفتاح التحقق المؤسسي على الخادم.");
+  }
+  return crypto.createHmac("sha256", secret).update(normalizeEmployeeNumber(value)).digest("hex");
+}
+
+async function requireExamEditor(uid, examId) {
+  const role = await requireAnyRole(uid, ["system_admin", "exam_manager", "exam_organizer"]);
+  const snap = await db().ref("exams/" + examId).get();
+  if (!snap.exists()) throw new HttpsError("not-found", "الاختبار غير موجود.");
+  const exam = snap.val();
+  if (role.role === "exam_organizer" && exam.ownerUid !== uid) {
+    throw new HttpsError("permission-denied", "يمكن للمنظم إدارة اختباراته فقط.");
+  }
+  return { role, exam };
+}
+
+exports.importEmployeeDirectory = onCall({ secrets: [employeeIdHmacSecret] }, async request => {
+  const auth = requireAuth(request);
+  await requireAnyRole(auth.uid, ["system_admin", "exam_manager"]);
+  const entries = request.data && request.data.entries;
+  if (!Array.isArray(entries) || entries.length < 1 || entries.length > 200) {
+    throw new HttpsError("invalid-argument", "يجب إرسال قائمة من 1 إلى 200 موظف في كل دفعة.");
+  }
+
+  const updates = {};
+  const seen = new Set();
+  for (const entry of entries) {
+    const number = normalizeEmployeeNumber(entry && entry.employeeNumber);
+    const fullName = cleanString(entry && entry.fullName, 160);
+    if (!number || !fullName) {
+      throw new HttpsError("invalid-argument", "كل سجل يجب أن يحتوي على رقم وظيفي واسم معتمد.");
+    }
+    const hash = employeeHash(number);
+    if (seen.has(hash)) throw new HttpsError("invalid-argument", "توجد أرقام وظيفية مكررة في الدفعة.");
+    seen.add(hash);
+    updates["employeeDirectory/" + hash] = {
+      fullName,
+      active: entry.active !== false,
+      updatedAt: ServerValue.TIMESTAMP,
+      updatedBy: auth.uid
+    };
+  }
+
+  await db().ref().update(updates);
+  await writeAudit(auth.uid, "employee_directory_imported", "employee_directory", "batch", { count: entries.length });
+  return { imported: entries.length };
+});
+
+exports.saveExamDraft = onCall(async request => {
+  const auth = requireAuth(request);
+  const data = request.data || {};
+  const examId = cleanString(data.examId, 128);
+  const { exam } = await requireExamEditor(auth.uid, examId);
+  if (exam.status !== "draft") {
+    throw new HttpsError("failed-precondition", "لا يمكن تعديل اختبار بعد إرساله للمراجعة.");
+  }
+  const title = cleanString(data.title, 180);
+  const description = cleanString(data.description, 2000);
+  const durationMinutes = Number(data.durationMinutes);
+  const questions = data.questions;
+  if (title.length < 3 || !Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 480) {
+    throw new HttpsError("invalid-argument", "تحقق من عنوان الاختبار ومدته.");
+  }
+  if (!Array.isArray(questions) || questions.length < 1 || questions.length > 200) {
+    throw new HttpsError("invalid-argument", "يجب أن يحتوي الاختبار على سؤال واحد على الأقل وبحد أقصى 200 سؤال.");
+  }
+
+  const privateQuestions = questions.map((q, index) => {
+    const type = q && q.type;
+    const prompt = cleanString(q && q.prompt, 3000);
+    const points = Number(q && q.points);
+    if (!prompt || !Number.isInteger(points) || points < 1 || points > 100) {
+      throw new HttpsError("invalid-argument", "بيانات السؤال رقم " + (index + 1) + " غير مكتملة.");
+    }
+    if (type === "multiple_choice") {
+      const options = Array.isArray(q.options) ? q.options.map(x => cleanString(x, 500)) : [];
+      const correctOptionIndex = Number(q.correctOptionIndex);
+      if (options.length < 2 || options.length > 6 || options.some(x => !x) ||
+          !Number.isInteger(correctOptionIndex) || correctOptionIndex < 0 || correctOptionIndex >= options.length) {
+        throw new HttpsError("invalid-argument", "خيارات أو إجابة السؤال الموضوعي رقم " + (index + 1) + " غير صالحة.");
+      }
+      return { type, prompt, points, options, correctOptionIndex, explanation: cleanString(q.explanation, 1000) };
+    }
+    if (type === "short_text") {
+      return { type, prompt, points, maxLength: Math.min(5000, Math.max(1, Number(q.maxLength) || 2000)) };
+    }
+    throw new HttpsError("invalid-argument", "نوع السؤال رقم " + (index + 1) + " غير مدعوم.");
+  });
+
+  await db().ref("examQuestionSets/" + examId).set({
+    questions: privateQuestions,
+    updatedAt: ServerValue.TIMESTAMP,
+    updatedBy: auth.uid
+  });
+  await db().ref("exams/" + examId).update({
+    title,
+    description,
+    durationMinutes,
+    questionCount: privateQuestions.length,
+    updatedAt: ServerValue.TIMESTAMP
+  });
+  await writeAudit(auth.uid, "exam_draft_saved", "exam", examId, { questionCount: privateQuestions.length });
+  return { status: "saved", questionCount: privateQuestions.length };
+});
+
+exports.submitExamForReview = onCall(async request => {
+  const auth = requireAuth(request);
+  const examId = cleanString(request.data && request.data.examId, 128);
+  const { exam } = await requireExamEditor(auth.uid, examId);
+  if (exam.status !== "draft") throw new HttpsError("failed-precondition", "الاختبار ليس في حالة مسودة.");
+  const questionSet = await db().ref("examQuestionSets/" + examId + "/questions").get();
+  if (!questionSet.exists() || !questionSet.val().length) {
+    throw new HttpsError("failed-precondition", "أضف الأسئلة قبل إرسال الاختبار للمراجعة.");
+  }
+  await db().ref("exams/" + examId).update({
+    status: "pending_review",
+    submittedForReviewAt: ServerValue.TIMESTAMP,
+    submittedForReviewBy: auth.uid,
+    updatedAt: ServerValue.TIMESTAMP
+  });
+  await writeAudit(auth.uid, "exam_submitted_for_review", "exam", examId);
+  return { status: "pending_review" };
+});
+
+exports.approveExam = onCall(async request => {
+  const auth = requireAuth(request);
+  await requireAnyRole(auth.uid, ["system_admin", "exam_manager", "exam_reviewer"]);
+  const examId = cleanString(request.data && request.data.examId, 128);
+  const examRef = db().ref("exams/" + examId);
+  const snap = await examRef.get();
+  if (!snap.exists() || snap.val().status !== "pending_review") {
+    throw new HttpsError("failed-precondition", "الاختبار غير موجود أو ليس بانتظار المراجعة.");
+  }
+  await examRef.update({
+    status: "approved",
+    approvedBy: auth.uid,
+    approvedAt: ServerValue.TIMESTAMP,
+    updatedAt: ServerValue.TIMESTAMP
+  });
+  await db().ref("examApprovals/" + examId).set({
+    status: "approved",
+    approvedBy: auth.uid,
+    approvedAt: ServerValue.TIMESTAMP
+  });
+  await writeAudit(auth.uid, "exam_approved", "exam", examId);
+  return { status: "approved" };
+});
+
+exports.openExamSession = onCall(async request => {
+  const auth = requireAuth(request);
+  const examId = cleanString(request.data && request.data.examId, 128);
+  const { role, exam } = await requireExamEditor(auth.uid, examId);
+  if (exam.status !== "approved") throw new HttpsError("failed-precondition", "يجب اعتماد الاختبار قبل فتح الجلسة.");
+  const questionSnap = await db().ref("examQuestionSets/" + examId + "/questions").get();
+  if (!questionSnap.exists()) throw new HttpsError("failed-precondition", "لم يتم العثور على أسئلة الاختبار.");
+  const privateQuestions = questionSnap.val();
+  const publicQuestions = privateQuestions.map(q => {
+    const safe = { type: q.type, prompt: q.prompt, points: q.points };
+    if (q.type === "multiple_choice") safe.options = q.options;
+    if (q.type === "short_text") safe.maxLength = q.maxLength;
+    return safe;
+  });
+  const sessionRef = db().ref("examPublicSessions").push();
+  const now = Date.now();
+  const endsAt = now + Number(exam.durationMinutes) * 60 * 1000;
+  const session = {
+    id: sessionRef.key,
+    examId,
+    title: exam.title,
+    durationMinutes: exam.durationMinutes,
+    status: "open",
+    openedAt: now,
+    endsAt,
+    openedBy: auth.uid,
+    questions: publicQuestions
+  };
+  const keys = privateQuestions.map(q => q.type === "multiple_choice"
+    ? { type: q.type, correctOptionIndex: q.correctOptionIndex, points: q.points, explanation: q.explanation || "" }
+    : { type: q.type, points: q.points });
+  await sessionRef.set(session);
+  await db().ref("examSessionKeys/" + sessionRef.key).set({ questions: keys, createdBy: auth.uid, createdAt: ServerValue.TIMESTAMP });
+  await db().ref("exams/" + examId).update({ lastSessionId: sessionRef.key, updatedAt: ServerValue.TIMESTAMP });
+  await writeAudit(auth.uid, "exam_session_opened", "exam_session", sessionRef.key, { examId, role: role.role });
+  return { sessionId: sessionRef.key, endsAt };
+});
+
+exports.beginExamAttempt = onCall({ secrets: [employeeIdHmacSecret] }, async request => {
+  const auth = requireAuth(request);
+  if (auth.token.firebase && auth.token.firebase.sign_in_provider !== "anonymous") {
+    throw new HttpsError("permission-denied", "يجب استخدام جلسة مشارك مستقلة.");
+  }
+  const sessionId = cleanString(request.data && request.data.sessionId, 128);
+  const number = normalizeEmployeeNumber(request.data && request.data.employeeNumber);
+  if (!sessionId || !number) throw new HttpsError("invalid-argument", "أدخل رمز الجلسة والرقم الوظيفي.");
+  const sessionSnap = await db().ref("examPublicSessions/" + sessionId).get();
+  if (!sessionSnap.exists()) throw new HttpsError("not-found", "جلسة الاختبار غير موجودة.");
+  const session = sessionSnap.val();
+  const now = Date.now();
+  if (session.status !== "open" || now > Number(session.endsAt)) {
+    throw new HttpsError("failed-precondition", "جلسة الاختبار مغلقة أو انتهى وقتها.");
+  }
+  const hash = employeeHash(number);
+  const employeeSnap = await db().ref("employeeDirectory/" + hash).get();
+  if (!employeeSnap.exists() || employeeSnap.val().active !== true) {
+    throw new HttpsError("permission-denied", "تعذر التحقق من أهلية الرقم الوظيفي.");
+  }
+  const indexRef = db().ref("examParticipationIndex/" + sessionId + "/" + hash);
+  const attemptRef = db().ref("examAttempts").push();
+  const reservation = await indexRef.transaction(current => current === null ? { attemptId: attemptRef.key, createdAt: now } : undefined);
+  if (!reservation.committed) {
+    throw new HttpsError("already-exists", "يوجد تسجيل سابق لهذا الرقم الوظيفي في الاختبار.");
+  }
+  const expiresAt = Math.min(Number(session.endsAt), now + Number(session.durationMinutes) * 60 * 1000);
+  await attemptRef.set({
+    id: attemptRef.key,
+    sessionId,
+    candidateUid: auth.uid,
+    employeeHash: hash,
+    candidateName: employeeSnap.val().fullName,
+    status: "in_progress",
+    startedAt: now,
+    expiresAt,
+    answers: {}
+  });
+  return { attemptId: attemptRef.key, candidateName: employeeSnap.val().fullName, expiresAt, questions: session.questions };
+});
+
+exports.submitExamAttempt = onCall(async request => {
+  const auth = requireAuth(request);
+  const attemptId = cleanString(request.data && request.data.attemptId, 128);
+  const answers = request.data && request.data.answers;
+  if (!attemptId || !answers || typeof answers !== "object" || Array.isArray(answers)) {
+    throw new HttpsError("invalid-argument", "بيانات تسليم الإجابة غير صالحة.");
+  }
+  const attemptRef = db().ref("examAttempts/" + attemptId);
+  const attemptSnap = await attemptRef.get();
+  if (!attemptSnap.exists() || attemptSnap.val().candidateUid !== auth.uid) {
+    throw new HttpsError("permission-denied", "لا يمكن تسليم محاولة لا تخص هذا المستخدم.");
+  }
+  const attempt = attemptSnap.val();
+  if (attempt.status !== "in_progress" || Date.now() > Number(attempt.expiresAt)) {
+    throw new HttpsError("failed-precondition", "انتهى وقت المحاولة أو تم تسليمها مسبقاً.");
+  }
+  const [sessionSnap, keySnap] = await Promise.all([
+    db().ref("examPublicSessions/" + attempt.sessionId).get(),
+    db().ref("examSessionKeys/" + attempt.sessionId + "/questions").get()
+  ]);
+  if (!sessionSnap.exists() || !keySnap.exists()) throw new HttpsError("not-found", "بيانات جلسة الاختبار غير مكتملة.");
+  const questions = sessionSnap.val().questions;
+  const keys = keySnap.val();
+  if (Object.keys(answers).some(k => !/^\\d+$/.test(k) || Number(k) >= questions.length)) {
+    throw new HttpsError("invalid-argument", "تحتوي الإجابات على سؤال غير موجود.");
+  }
+  let autoScore = 0;
+  let hasManual = false;
+  const normalizedAnswers = {};
+  questions.forEach((q, index) => {
+    const raw = answers[index];
+    if (q.type === "multiple_choice") {
+      const choice = raw === undefined || raw === null ? null : Number(raw);
+      if (choice !== null && (!Number.isInteger(choice) || choice < 0 || choice >= q.options.length)) {
+        throw new HttpsError("invalid-argument", "إجابة السؤال رقم " + (index + 1) + " غير صالحة.");
+      }
+      normalizedAnswers[index] = { value: choice };
+      if (choice !== null && choice === Number(keys[index].correctOptionIndex)) autoScore += Number(q.points);
+    } else if (q.type === "short_text") {
+      const value = cleanString(raw, Number(q.maxLength) || 2000);
+      normalizedAnswers[index] = { value };
+      if (value) hasManual = true;
+    }
+  });
+  await attemptRef.update({
+    answers: normalizedAnswers,
+    status: "submitted",
+    submittedAt: ServerValue.TIMESTAMP,
+    autoScore,
+    manualScore: 0,
+    totalScore: autoScore,
+    gradingStatus: hasManual ? "pending_manual" : "auto_graded"
+  });
+  if (hasManual) {
+    await db().ref("examGrading/" + attemptId).set({
+      attemptId,
+      assignedGraderUid: null,
+      status: "pending",
+      createdAt: ServerValue.TIMESTAMP
+    });
+  }
+  return { status: "submitted", autoScore, gradingStatus: hasManual ? "pending_manual" : "auto_graded" };
 });
