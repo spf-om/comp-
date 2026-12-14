@@ -506,3 +506,160 @@ exports.submitExamAttempt = onCall(async request => {
   }
   return { status: "submitted", autoScore, gradingStatus: hasManual ? "pending_manual" : "auto_graded" };
 });
+
+exports.assignExamGrader = onCall(async request => {
+  const auth = requireAuth(request);
+  await requireAnyRole(auth.uid, ["system_admin", "exam_manager"]);
+  const attemptId = cleanString(request.data && request.data.attemptId, 128);
+  const graderUid = cleanString(request.data && request.data.graderUid, 128);
+  if (!attemptId || !graderUid) throw new HttpsError("invalid-argument", "حدد المحاولة والمصحح.");
+  await requireAnyRole(graderUid, ["exam_grader"]);
+  const attemptSnap = await db().ref("examAttempts/" + attemptId).get();
+  if (!attemptSnap.exists() || attemptSnap.val().status !== "submitted") {
+    throw new HttpsError("failed-precondition", "المحاولة غير موجودة أو لم تُسلّم بعد.");
+  }
+  const gradingRef = db().ref("examGrading/" + attemptId);
+  const gradingSnap = await gradingRef.get();
+  if (!gradingSnap.exists() || gradingSnap.val().status === "completed") {
+    throw new HttpsError("failed-precondition", "لا توجد إجابات نصية بانتظار التصحيح.");
+  }
+  await gradingRef.update({
+    assignedGraderUid: graderUid,
+    assignedBy: auth.uid,
+    assignedAt: ServerValue.TIMESTAMP
+  });
+  await writeAudit(auth.uid, "exam_grader_assigned", "exam_attempt", attemptId, { graderUid });
+  return { status: "assigned" };
+});
+
+exports.gradeShortAnswers = onCall(async request => {
+  const auth = requireAuth(request);
+  const role = await requireAnyRole(auth.uid, ["system_admin", "exam_manager", "exam_grader"]);
+  const attemptId = cleanString(request.data && request.data.attemptId, 128);
+  const scores = request.data && request.data.scores;
+  const feedback = request.data && request.data.feedback;
+  if (!attemptId || !scores || typeof scores !== "object" || Array.isArray(scores)) {
+    throw new HttpsError("invalid-argument", "بيانات التصحيح غير صالحة.");
+  }
+  const [attemptSnap, gradingSnap] = await Promise.all([
+    db().ref("examAttempts/" + attemptId).get(),
+    db().ref("examGrading/" + attemptId).get()
+  ]);
+  if (!attemptSnap.exists() || !gradingSnap.exists()) throw new HttpsError("not-found", "لم يتم العثور على المحاولة أو سجل التصحيح.");
+  const attempt = attemptSnap.val();
+  const grading = gradingSnap.val();
+  if (attempt.status !== "submitted" || grading.status === "completed") {
+    throw new HttpsError("failed-precondition", "المحاولة ليست بانتظار التصحيح.");
+  }
+  if (role.role === "exam_grader" && grading.assignedGraderUid !== auth.uid) {
+    throw new HttpsError("permission-denied", "هذه المحاولة غير مسندة إليك.");
+  }
+  const sessionSnap = await db().ref("examPublicSessions/" + attempt.sessionId).get();
+  const keySnap = await db().ref("examSessionKeys/" + attempt.sessionId + "/questions").get();
+  if (!sessionSnap.exists() || !keySnap.exists()) throw new HttpsError("not-found", "تعذر تحميل نموذج التصحيح.");
+  const questions = sessionSnap.val().questions;
+  const keys = keySnap.val();
+  const currentScores = grading.questionScores || {};
+  const nextScores = { ...currentScores };
+  for (const [indexText, rawScore] of Object.entries(scores)) {
+    if (!/^\d+$/.test(indexText)) throw new HttpsError("invalid-argument", "رقم السؤال غير صالح.");
+    const index = Number(indexText);
+    const question = questions[index];
+    const answer = attempt.answers && attempt.answers[index] && attempt.answers[index].value;
+    if (!question || question.type !== "short_text" || !answer) {
+      throw new HttpsError("invalid-argument", "يمكن تصحيح الإجابات النصية المقدمة فقط.");
+    }
+    const score = Number(rawScore);
+    if (!Number.isInteger(score) || score < 0 || score > Number(keys[index].points)) {
+      throw new HttpsError("invalid-argument", "درجة السؤال تتجاوز الدرجة المحددة.");
+    }
+    nextScores[index] = {
+      score,
+      feedback: cleanString(feedback && feedback[index], 1000),
+      gradedBy: auth.uid,
+      gradedAt: Date.now()
+    };
+  }
+
+  const required = questions.map((q, index) => ({ q, index }))
+    .filter(x => x.q.type === "short_text" && attempt.answers && attempt.answers[x.index] && attempt.answers[x.index].value);
+  const complete = required.every(x => nextScores[x.index] && Number.isInteger(nextScores[x.index].score));
+  const manualScore = required.reduce((sum, x) => sum + (nextScores[x.index] ? nextScores[x.index].score : 0), 0);
+  await db().ref("examGrading/" + attemptId).update({
+    questionScores: nextScores,
+    status: complete ? "completed" : "in_progress",
+    lastGradedBy: auth.uid,
+    updatedAt: ServerValue.TIMESTAMP
+  });
+  await db().ref("examAttempts/" + attemptId).update({
+    manualScore,
+    totalScore: Number(attempt.autoScore || 0) + manualScore,
+    gradingStatus: complete ? "completed" : "pending_manual"
+  });
+  await writeAudit(auth.uid, "short_answers_graded", "exam_attempt", attemptId, { completed: complete });
+  return { status: complete ? "completed" : "in_progress", manualScore };
+});
+
+exports.approveExamResults = onCall(async request => {
+  const auth = requireAuth(request);
+  await requireAnyRole(auth.uid, ["system_admin", "exam_manager", "exam_reviewer"]);
+  const sessionId = cleanString(request.data && request.data.sessionId, 128);
+  const sessionRef = db().ref("examPublicSessions/" + sessionId);
+  const sessionSnap = await sessionRef.get();
+  if (!sessionSnap.exists()) throw new HttpsError("not-found", "جلسة الاختبار غير موجودة.");
+  const attemptsSnap = await db().ref("examAttempts").orderByChild("sessionId").equalTo(sessionId).get();
+  const attempts = [];
+  attemptsSnap.forEach(child => attempts.push({ id: child.key, ...child.val() }));
+  if (!attempts.length) throw new HttpsError("failed-precondition", "لا توجد محاولات لتدقيق نتائجها.");
+  if (attempts.some(a => a.status !== "submitted" || a.gradingStatus === "pending_manual")) {
+    throw new HttpsError("failed-precondition", "لا يمكن اعتماد النتائج قبل اكتمال تسليم وتصحيح جميع المحاولات.");
+  }
+  const approval = {
+    sessionId,
+    status: "approved",
+    attemptCount: attempts.length,
+    approvedBy: auth.uid,
+    approvedAt: ServerValue.TIMESTAMP
+  };
+  await db().ref("examApprovals/" + sessionSnap.val().examId + "/" + sessionId).set(approval);
+  await sessionRef.update({ resultsApprovalStatus: "approved", resultsApprovedBy: auth.uid, resultsApprovedAt: ServerValue.TIMESTAMP });
+  await writeAudit(auth.uid, "exam_results_approved", "exam_session", sessionId, { attemptCount: attempts.length });
+  return { status: "approved", attemptCount: attempts.length };
+});
+
+exports.publishExamResults = onCall(async request => {
+  const auth = requireAuth(request);
+  await requireAnyRole(auth.uid, ["system_admin", "exam_manager"]);
+  const sessionId = cleanString(request.data && request.data.sessionId, 128);
+  const sessionRef = db().ref("examPublicSessions/" + sessionId);
+  const sessionSnap = await sessionRef.get();
+  if (!sessionSnap.exists() || sessionSnap.val().resultsApprovalStatus !== "approved") {
+    throw new HttpsError("failed-precondition", "يجب اعتماد النتائج قبل إعلانها.");
+  }
+  const attemptsSnap = await db().ref("examAttempts").orderByChild("sessionId").equalTo(sessionId).get();
+  const attempts = [];
+  attemptsSnap.forEach(child => attempts.push({ id: child.key, ...child.val() }));
+  attempts.sort((a, b) => Number(b.totalScore || 0) - Number(a.totalScore || 0));
+  let previousScore = null;
+  let previousRank = 0;
+  const results = {};
+  attempts.forEach((attempt, index) => {
+    const score = Number(attempt.totalScore || 0);
+    const rank = score === previousScore ? previousRank : index + 1;
+    previousScore = score;
+    previousRank = rank;
+    results[attempt.id] = {
+      candidateName: attempt.candidateName,
+      totalScore: score,
+      rank
+    };
+  });
+  await db().ref("examPublicResults/" + sessionId).set({
+    published: true,
+    publishedAt: ServerValue.TIMESTAMP,
+    results
+  });
+  await sessionRef.update({ resultsPublished: true, resultsPublishedAt: ServerValue.TIMESTAMP });
+  await writeAudit(auth.uid, "exam_results_published", "exam_session", sessionId, { attemptCount: attempts.length });
+  return { status: "published", attemptCount: attempts.length };
+});
