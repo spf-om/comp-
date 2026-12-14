@@ -273,6 +273,82 @@ exports.importEmployeeDirectory = onCall({ secrets: [employeeIdHmacSecret] }, as
   return { imported: entries.length };
 });
 
+exports.listQuestionBankItems = onCall(async request => {
+  const auth = requireAuth(request);
+  await requireAnyRole(auth.uid, ["system_admin", "exam_manager", "exam_organizer"]);
+  const category = cleanString(request.data && request.data.category, 100);
+  const snap = await db().ref("questionBank").get();
+  const questions = [];
+  snap.forEach(child => {
+    const item = child.val();
+    if (item && item.active === true && (!category || item.category === category)) {
+      questions.push({ id: child.key, ...item });
+    }
+  });
+  return { questions: questions.slice(0, 500) };
+});
+
+exports.saveQuestionBankItem = onCall(async request => {
+  const auth = requireAuth(request);
+  const role = await requireAnyRole(auth.uid, ["system_admin", "exam_manager", "exam_organizer"]);
+  const data = request.data || {};
+  const questionId = cleanString(data.questionId, 128);
+  const type = data.type;
+  const prompt = cleanString(data.prompt, 3000);
+  const category = cleanString(data.category, 100);
+  const points = Number(data.points);
+  if (!prompt || !category || !Number.isInteger(points) || points < 1 || points > 100) {
+    throw new HttpsError("invalid-argument", "أدخل نص السؤال وتصنيفه ودرجة صحيحة.");
+  }
+  let item = { type, prompt, category, points, active: true };
+  if (type === "multiple_choice") {
+    const options = Array.isArray(data.options) ? data.options.map(x => cleanString(x, 500)) : [];
+    const correctOptionIndex = Number(data.correctOptionIndex);
+    if (options.length < 2 || options.length > 6 || options.some(x => !x) ||
+        !Number.isInteger(correctOptionIndex) || correctOptionIndex < 0 || correctOptionIndex >= options.length) {
+      throw new HttpsError("invalid-argument", "خيارات السؤال أو الإجابة الصحيحة غير صالحة.");
+    }
+    item.options = options;
+    item.correctOptionIndex = correctOptionIndex;
+    item.explanation = cleanString(data.explanation, 1000);
+  } else if (type !== "short_text") {
+    throw new HttpsError("invalid-argument", "نوع السؤال غير مدعوم.");
+  }
+  let ref;
+  if (questionId) {
+    ref = db().ref("questionBank/" + questionId);
+    const existing = await ref.get();
+    if (!existing.exists()) throw new HttpsError("not-found", "السؤال غير موجود في البنك.");
+    if (role.role === "exam_organizer" && existing.val().createdBy !== auth.uid) {
+      throw new HttpsError("permission-denied", "لا يمكن للمنظم تعديل سؤال أضافه مستخدم آخر.");
+    }
+    item.createdBy = existing.val().createdBy;
+    item.createdAt = existing.val().createdAt;
+  } else {
+    ref = db().ref("questionBank").push();
+    item.createdBy = auth.uid;
+    item.createdAt = ServerValue.TIMESTAMP;
+  }
+  item.updatedBy = auth.uid;
+  item.updatedAt = ServerValue.TIMESTAMP;
+  await ref.set(item);
+  await writeAudit(auth.uid, questionId ? "question_bank_item_updated" : "question_bank_item_created", "question_bank_item", ref.key);
+  return { questionId: ref.key, status: "saved" };
+});
+
+exports.archiveQuestionBankItem = onCall(async request => {
+  const auth = requireAuth(request);
+  await requireAnyRole(auth.uid, ["system_admin", "exam_manager"]);
+  const questionId = cleanString(request.data && request.data.questionId, 128);
+  if (!questionId) throw new HttpsError("invalid-argument", "حدد السؤال المطلوب أرشفته.");
+  const ref = db().ref("questionBank/" + questionId);
+  const snap = await ref.get();
+  if (!snap.exists()) throw new HttpsError("not-found", "السؤال غير موجود.");
+  await ref.update({ active: false, archivedAt: ServerValue.TIMESTAMP, archivedBy: auth.uid });
+  await writeAudit(auth.uid, "question_bank_item_archived", "question_bank_item", questionId);
+  return { status: "archived" };
+});
+
 exports.saveExamDraft = onCall(async request => {
   const auth = requireAuth(request);
   const data = request.data || {};
