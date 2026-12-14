@@ -69,6 +69,28 @@ async function writeAudit(actorUid, action, targetType, targetId, details = {}) 
   });
 }
 
+exports.bootstrapSystemAdmin = onCall(async request => {
+  const auth = requireAuth(request);
+  if (!configuredSystemAdmins().includes(auth.uid)) {
+    throw new HttpsError("permission-denied", "هذا الحساب غير مدرج ضمن مسؤولي النظام الأوليين.");
+  }
+  const roleRef = db().ref("userRoles/" + auth.uid);
+  const existing = await roleRef.get();
+  if (existing.exists() && existing.val().role !== "system_admin") {
+    throw new HttpsError("failed-precondition", "يوجد دور سابق لهذا الحساب؛ راجع سجل الصلاحيات قبل التغيير.");
+  }
+  await roleRef.set({
+    uid: auth.uid,
+    role: "system_admin",
+    active: true,
+    assignedBy: "bootstrap",
+    assignedAt: ServerValue.TIMESTAMP,
+    updatedAt: ServerValue.TIMESTAMP
+  });
+  await writeAudit(auth.uid, "system_admin_bootstrapped", "user_role", auth.uid);
+  return { status: "active", role: "system_admin" };
+});
+
 exports.requestOrganizerAccess = onCall(async request => {
   const auth = requireAuth(request);
   const email = cleanString(auth.token.email, 254).toLowerCase();
