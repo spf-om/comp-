@@ -339,7 +339,7 @@
           <div class="exam-list-actions">
             ${exam.status === "draft" ? `<button data-submit-review="${esc(exam.id)}" class="exam-secondary">إرسال للمراجعة</button>` : ""}
             ${exam.status === "pending_review" && ["system_admin","exam_manager","exam_reviewer"].includes(currentRole) ? `<button data-approve="${esc(exam.id)}" class="exam-secondary">اعتماد الاختبار</button>` : ""}
-            ${exam.status === "approved" && ["system_admin","exam_manager","exam_organizer"].includes(currentRole) ? `<button data-open-session="${esc(exam.id)}" class="exam-primary">فتح جلسة</button>` : ""}
+            ${exam.status === "approved" && ["system_admin","exam_manager","exam_organizer"].includes(currentRole) ? (exam.lastSessionId ? `<button data-manage-session="${esc(exam.lastSessionId)}" class="exam-secondary">إدارة آخر جلسة</button><button data-open-session="${esc(exam.id)}" class="exam-primary">فتح جلسة جديدة</button>` : `<button data-open-session="${esc(exam.id)}" class="exam-primary">فتح جلسة</button>`) : ""}
           </div>
         </article>`).join("");
       list.querySelectorAll("[data-submit-review]").forEach(button => button.addEventListener("click", async () => {
@@ -350,10 +350,17 @@
         try { await call("approveExam")({ examId: button.dataset.approve }); await loadExams(); }
         catch (error) { renderMessage(error.message, "error"); }
       }));
+      list.querySelectorAll("[data-manage-session]").forEach(button => button.addEventListener("click", async () => {
+        try {
+          const snap = await db.ref("examPublicSessions/" + button.dataset.manageSession).once("value");
+          if (!snap.exists()) throw new Error("الجلسة غير موجودة.");
+          showSession(button.dataset.manageSession, snap.val());
+        } catch (error) { renderMessage(error.message || "تعذر فتح الجلسة.", "error"); }
+      }));
       list.querySelectorAll("[data-open-session]").forEach(button => button.addEventListener("click", async () => {
         try {
           const result = await call("openExamSession")({ examId: button.dataset.openSession });
-          showSession(result.data.sessionId);
+          showSession(result.data.sessionId, { status: "open" });
         } catch (error) { renderMessage(error.message, "error"); }
       }));
     } catch (error) {
@@ -361,38 +368,51 @@
     }
   }
 
-  function showSession(sessionId) {
+  function showSession(sessionId, session = {}) {
     const panel = document.getElementById("sessionPanel");
     const url = new URL("exam.html", location.href);
     url.searchParams.set("session", sessionId);
     panel.hidden = false;
-    panel.innerHTML = `<h2>جلسة الاختبار جاهزة</h2><p>امسح رمز QR لفتح الاختبار على جهاز المشارك.</p><div class="exam-qr-wrap"><div id="examQr"></div></div><p class="exam-session-url" id="examSessionUrl"></p><button class="exam-secondary" id="copyExamUrl">نسخ رابط الاختبار</button><div id="sessionActions"></div>`;
-    document.getElementById("examSessionUrl").textContent = url.href;
-    new QRCode(document.getElementById("examQr"), { text: url.href, width: 220, height: 220 });
-    document.getElementById("copyExamUrl").addEventListener("click", async () => {
-      await navigator.clipboard.writeText(url.href);
-      renderMessage("تم نسخ رابط الاختبار.", "success");
-    });
+    panel.innerHTML = `<h2>إدارة جلسة الاختبار</h2><p>الحالة: <b id="sessionStatus"></b></p><div id="sessionQrArea"></div><div id="sessionActions"></div>`;
+    document.getElementById("sessionStatus").textContent = session.status === "open" ? "مفتوحة" : session.status === "closed" ? "مغلقة" : session.status || "غير معروفة";
+    const qrArea = document.getElementById("sessionQrArea");
+    if (session.status === "open") {
+      qrArea.innerHTML = `<p>امسح رمز QR لفتح الاختبار على جهاز المشارك.</p><div class="exam-qr-wrap"><div id="examQr"></div></div><p class="exam-session-url" id="examSessionUrl"></p><button class="exam-secondary" id="copyExamUrl">نسخ رابط الاختبار</button>`;
+      document.getElementById("examSessionUrl").textContent = url.href;
+      new QRCode(document.getElementById("examQr"), { text: url.href, width: 220, height: 220 });
+      document.getElementById("copyExamUrl").addEventListener("click", async () => {
+        await navigator.clipboard.writeText(url.href);
+        renderMessage("تم نسخ رابط الاختبار.", "success");
+      });
+    }
     const actions = document.getElementById("sessionActions");
-    const addAction = (label, action, next) => {
+    const refresh = async () => {
+      const snap = await db.ref("examPublicSessions/" + sessionId).once("value");
+      if (snap.exists()) showSession(sessionId, snap.val());
+    };
+    const addAction = (label, action, successMessage) => {
       actions.innerHTML = `<button class="exam-primary" id="sessionActionButton">${label}</button><p id="sessionActionStatus" class="exam-muted"></p>`;
       document.getElementById("sessionActionButton").addEventListener("click", async event => {
         event.currentTarget.disabled = true;
         try {
           await call(action)({ sessionId });
-          if (next) next();
-          else document.getElementById("sessionActionStatus").textContent = "تم تنفيذ الإجراء بنجاح.";
+          renderMessage(successMessage, "success");
+          await refresh();
         } catch (error) {
           document.getElementById("sessionActionStatus").textContent = error.message || "تعذر تنفيذ الإجراء.";
           event.currentTarget.disabled = false;
         }
       });
     };
-    const showApprove = () => addAction("اعتماد النتائج بعد التصحيح", "approveExamResults", showPublish);
-    const showPublish = () => addAction("إعلان النتائج للمشاركين", "publishExamResults", () => {
-      actions.innerHTML = '<p class="exam-notice success">تم إعلان النتائج بعد الاعتماد.</p>';
-    });
-    addAction("إغلاق جلسة الاختبار", "closeExamSession", showApprove);
+    if (session.status === "open") {
+      addAction("إغلاق جلسة الاختبار", "closeExamSession", "تم إغلاق الجلسة وتسوية المحاولات الجارية.");
+    } else if (session.status === "closed" && session.resultsApprovalStatus !== "approved") {
+      addAction("اعتماد النتائج بعد التصحيح", "approveExamResults", "تم اعتماد النتائج.");
+    } else if (session.status === "closed" && session.resultsApprovalStatus === "approved" && session.resultsPublished !== true) {
+      addAction("إعلان النتائج للمشاركين", "publishExamResults", "تم إعلان النتائج للمشاركين.");
+    } else if (session.resultsPublished === true) {
+      actions.innerHTML = '<p class="exam-notice success">تم إعلان النتائج واعتمادها.</p>';
+    }
     panel.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
