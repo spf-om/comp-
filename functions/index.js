@@ -431,7 +431,7 @@ exports.beginExamAttempt = onCall({ secrets: [employeeIdHmacSecret] }, async req
     if (priorSnap && priorSnap.exists() && priorSnap.val().candidateUid === auth.uid) {
       const prior = priorSnap.val();
       if (prior.status === "in_progress" && Date.now() <= Number(prior.expiresAt)) {
-        return { attemptId: priorId, candidateName: prior.candidateName, expiresAt: prior.expiresAt, questions: session.questions, answers: prior.answers || {}, resumed: true };
+        return { attemptId: priorId, candidateName: prior.candidateName, expiresAt: prior.expiresAt, questions: session.questions, title: session.title, answers: prior.answers || {}, resumed: true };
       }
       if (prior.status === "submitted") {
         throw new HttpsError("already-exists", "تم تسليم إجابتك مسبقاً. ستظهر النتيجة بعد اعتمادها.");
@@ -451,7 +451,7 @@ exports.beginExamAttempt = onCall({ secrets: [employeeIdHmacSecret] }, async req
     expiresAt,
     answers: {}
   });
-  return { attemptId: attemptRef.key, candidateName: employeeSnap.val().fullName, expiresAt, questions: session.questions, answers: {} };
+  return { attemptId: attemptRef.key, candidateName: employeeSnap.val().fullName, expiresAt, questions: session.questions, title: session.title, answers: {} };
 });
 
 exports.saveExamAttemptProgress = onCall(async request => {
