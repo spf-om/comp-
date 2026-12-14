@@ -197,6 +197,7 @@
         <article class="exam-question-editor">
           <h3>${esc(task.candidateName)} — ${esc(task.sessionTitle)}</h3>
           <small>رقم المحاولة: ${esc(task.attemptId)}</small>
+          ${["system_admin","exam_manager"].includes(currentRole) ? `<div class="exam-assign-row"><input data-grader-uid placeholder="UID المصحح"><button type="button" class="exam-secondary" data-assign-grader="${esc(task.attemptId)}">إسناد لمصحح</button></div>` : ""}
           ${task.questions.map(q => `
             <div class="exam-grade-question">
               <b>${esc(q.prompt)} (${Number(q.points)} درجة)</b>
@@ -206,6 +207,20 @@
             </div>`).join("")}
           <button class="exam-primary" data-save-grades="${esc(task.attemptId)}">حفظ التصحيح</button>
         </article>`).join("");
+      list.querySelectorAll("[data-assign-grader]").forEach(button => button.addEventListener("click", async () => {
+        const card = button.closest(".exam-question-editor");
+        const graderUid = card.querySelector("[data-grader-uid]").value.trim();
+        if (!graderUid) return;
+        button.disabled = true;
+        try {
+          await call("assignExamGrader")({ attemptId: button.dataset.assignGrader, graderUid });
+          renderMessage("تم إسناد المحاولة إلى المصحح.", "success");
+          await loadGradingTasks();
+        } catch (error) {
+          renderMessage(error.message || "تعذر إسناد المحاولة.", "error");
+          button.disabled = false;
+        }
+      }));
       list.querySelectorAll("[data-save-grades]").forEach(button => button.addEventListener("click", async () => {
         const card = button.closest(".exam-question-editor");
         const scores = {};
