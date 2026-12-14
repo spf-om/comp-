@@ -1,17 +1,259 @@
 "use strict";
 
-/* UI intentionally remains read-only until role bootstrap and emulator tests are complete. */
-window.addEventListener("DOMContentLoaded", () => {
-  if (!window.FIREBASE_CONFIG || !window.firebase) return;
-  try {
-    if (!firebase.apps.length) firebase.initializeApp(window.FIREBASE_CONFIG);
-    const auth = firebase.auth();
-    const functions = firebase.app().functions("us-central1");
-    window.officialExamAccess = {
-      auth,
-      getStatus: () => functions.httpsCallable("getMyExamAccess")()
-    };
-  } catch (error) {
-    console.error("Official exam module initialization failed:", error);
+(() => {
+  let auth;
+  let db;
+  let functions;
+  let currentRole = null;
+  let currentUser = null;
+  let questionCount = 0;
+
+  const root = document.querySelector(".exam-shell");
+  const call = name => functions.httpsCallable(name);
+  const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  })[c]);
+
+  function renderMessage(message, kind = "info") {
+    const old = document.getElementById("examNotice");
+    if (old) old.remove();
+    const node = document.createElement("p");
+    node.id = "examNotice";
+    node.className = "exam-notice " + kind;
+    node.textContent = message;
+    root.prepend(node);
   }
-});
+
+  function renderLogin() {
+    root.innerHTML = `
+      <section class="exam-intro"><p class="exam-kicker">دخول الموظفين المخولين</p><h1>إدارة الاختبارات الرسمية</h1><p>سجّل الدخول بحساب المنظم المعتمد.</p></section>
+      <section class="exam-panel"><form id="examLogin">
+        <label for="loginEmail">البريد الإلكتروني</label><input id="loginEmail" type="email" autocomplete="username" required>
+        <label for="loginPassword">كلمة المرور</label><input id="loginPassword" type="password" autocomplete="current-password" required>
+        <button class="exam-primary" type="submit">تسجيل الدخول</button><p id="loginError" class="exam-error"></p>
+      </form></section>`;
+    document.getElementById("examLogin").addEventListener("submit", async event => {
+      event.preventDefault();
+      const button = event.currentTarget.querySelector("button");
+      button.disabled = true;
+      try {
+        await auth.signInWithEmailAndPassword(
+          document.getElementById("loginEmail").value.trim(),
+          document.getElementById("loginPassword").value
+        );
+      } catch (error) {
+        document.getElementById("loginError").textContent = error.message || "تعذر تسجيل الدخول.";
+        button.disabled = false;
+      }
+    });
+  }
+
+  async function loadAccess() {
+    const result = await call("getMyExamAccess")();
+    const access = result.data;
+    if (access.role === "system_admin") {
+      await call("bootstrapSystemAdmin")();
+    }
+    if (!access.active) {
+      renderAccessRequest(access.requestStatus);
+      return;
+    }
+    currentRole = access.role;
+    renderDashboard();
+    await loadExams();
+  }
+
+  function renderAccessRequest(status) {
+    const message = status === "pending"
+      ? "طلب الصلاحية قيد المراجعة من مدير النظام."
+      : status === "rejected"
+        ? "لم تتم الموافقة على طلب الصلاحية. يرجى التواصل مع إدارة النظام."
+        : "حسابك لا يملك صلاحية إدارة الاختبارات. أرسل طلب اعتماد إلى مدير النظام.";
+    root.innerHTML = `
+      <section class="exam-intro"><p class="exam-kicker">اعتماد الصلاحيات</p><h1>طلب صلاحية المنظم</h1><p>${esc(message)}</p></section>
+      ${status === "pending" || status === "rejected" ? "" : `
+      <section class="exam-panel"><form id="accessRequest">
+        <label for="organizerName">الاسم المعتمد</label><input id="organizerName" required maxlength="100" value="${esc(currentUser.displayName || "")}">
+        <button class="exam-primary" type="submit">إرسال طلب الصلاحية</button><p id="requestError" class="exam-error"></p>
+      </form></section>`}`;
+    const form = document.getElementById("accessRequest");
+    if (form) form.addEventListener("submit", async event => {
+      event.preventDefault();
+      try {
+        await call("requestOrganizerAccess")({ displayName: document.getElementById("organizerName").value.trim() });
+        renderMessage("تم إرسال الطلب، وسيظهر حسابك بعد اعتماد مدير النظام.", "success");
+        form.remove();
+      } catch (error) {
+        document.getElementById("requestError").textContent = error.message || "تعذر إرسال الطلب.";
+      }
+    });
+  }
+
+  function renderDashboard() {
+    root.innerHTML = `
+      <section class="exam-intro"><p class="exam-kicker">بيئة الاختبارات المؤسسية</p><h1>إدارة الاختبارات الرسمية</h1>
+        <p>مرحباً ${esc(currentUser.displayName || currentUser.email)} — الصلاحية: <b>${esc(currentRole)}</b></p></section>
+      <section class="exam-panel">
+        <div class="exam-section-head"><h2>إنشاء اختبار جديد</h2><span>مسودة أولية</span></div>
+        <form id="createExamForm">
+          <label for="examTitle">عنوان الاختبار</label><input id="examTitle" required minlength="3" maxlength="180">
+          <label for="examDescription">وصف الاختبار</label><textarea id="examDescription" rows="2" maxlength="2000"></textarea>
+          <label for="examDuration">مدة الاختبار بالدقائق</label><input id="examDuration" type="number" min="1" max="480" value="30" required>
+          <div class="exam-section-head"><h3>الأسئلة</h3><button type="button" class="exam-secondary" id="addQuestion">إضافة سؤال</button></div>
+          <div id="questionBuilder"></div>
+          <button class="exam-primary" type="submit">حفظ المسودة</button>
+          <p id="createError" class="exam-error"></p>
+        </form>
+      </section>
+      <section class="exam-panel exam-list-panel"><div class="exam-section-head"><h2>الاختبارات</h2><button type="button" class="exam-secondary" id="refreshExams">تحديث</button></div><div id="examList">جارٍ تحميل الاختبارات…</div></section>
+      <section class="exam-panel" id="sessionPanel" hidden></section>`;
+    if (!["system_admin","exam_manager","exam_organizer"].includes(currentRole)) {
+      document.getElementById("createExamForm").hidden = true;
+    }
+    addQuestion();
+    document.getElementById("addQuestion").addEventListener("click", addQuestion);
+    document.getElementById("createExamForm").addEventListener("submit", createExam);
+    document.getElementById("refreshExams").addEventListener("click", loadExams);
+  }
+
+  function addQuestion() {
+    const index = questionCount++;
+    const box = document.createElement("article");
+    box.className = "exam-question-editor";
+    box.dataset.questionIndex = String(index);
+    box.innerHTML = `
+      <div class="exam-section-head"><b>السؤال ${index + 1}</b><button type="button" class="exam-remove">حذف</button></div>
+      <label>نص السؤال</label><textarea data-field="prompt" rows="2" required></textarea>
+      <div class="exam-form-grid"><div><label>نوع السؤال</label><select data-field="type"><option value="multiple_choice">اختيار من متعدد</option><option value="short_text">إجابة نصية</option></select></div>
+      <div><label>الدرجة</label><input data-field="points" type="number" min="1" max="100" value="1"></div></div>
+      <div data-options><label>الخيارات — كل خيار في سطر</label><textarea data-field="options" rows="4" placeholder="الخيار الأول\nالخيار الثاني\nالخيار الثالث\nالخيار الرابع"></textarea>
+      <label>رقم الإجابة الصحيحة (يبدأ من 1)</label><input data-field="correct" type="number" min="1" value="1"></div>`;
+    box.querySelector('[data-field="type"]').addEventListener("change", event => {
+      box.querySelector("[data-options]").hidden = event.target.value !== "multiple_choice";
+    });
+    box.querySelector(".exam-remove").addEventListener("click", () => box.remove());
+    document.getElementById("questionBuilder").appendChild(box);
+  }
+
+  function collectQuestions() {
+    return Array.from(document.querySelectorAll(".exam-question-editor")).map(box => {
+      const value = field => box.querySelector('[data-field="' + field + '"]').value;
+      const type = value("type");
+      const question = { type, prompt: value("prompt").trim(), points: Number(value("points")) };
+      if (type === "multiple_choice") {
+        question.options = value("options").split("\n").map(x => x.trim()).filter(Boolean);
+        question.correctOptionIndex = Number(value("correct")) - 1;
+      }
+      return question;
+    });
+  }
+
+  async function createExam(event) {
+    event.preventDefault();
+    const button = event.currentTarget.querySelector('button[type="submit"]');
+    button.disabled = true;
+    document.getElementById("createError").textContent = "";
+    try {
+      const payload = {
+        title: document.getElementById("examTitle").value.trim(),
+        description: document.getElementById("examDescription").value.trim(),
+        durationMinutes: Number(document.getElementById("examDuration").value)
+      };
+      const created = await call("createExamDraft")(payload);
+      await call("saveExamDraft")({ examId: created.data.examId, ...payload, questions: collectQuestions() });
+      renderMessage("تم حفظ مسودة الاختبار بنجاح.", "success");
+      event.currentTarget.reset();
+      document.getElementById("questionBuilder").innerHTML = "";
+      questionCount = 0;
+      addQuestion();
+      await loadExams();
+    } catch (error) {
+      document.getElementById("createError").textContent = error.message || "تعذر حفظ الاختبار.";
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async function loadExams() {
+    const list = document.getElementById("examList");
+    if (!list) return;
+    list.textContent = "جارٍ تحميل الاختبارات…";
+    try {
+      const snap = await db.ref("exams").orderByChild("createdAt").once("value");
+      const exams = [];
+      snap.forEach(child => exams.push({ id: child.key, ...child.val() }));
+      exams.reverse();
+      if (!exams.length) {
+        list.innerHTML = '<p class="exam-muted">لا توجد اختبارات بعد.</p>';
+        return;
+      }
+      list.innerHTML = exams.map(exam => `
+        <article class="exam-list-item">
+          <div><b>${esc(exam.title)}</b><small>${esc(exam.status)} · ${Number(exam.questionCount || 0)} سؤال · ${Number(exam.durationMinutes || 0)} دقيقة</small></div>
+          <div class="exam-list-actions">
+            ${exam.status === "draft" ? `<button data-submit-review="${esc(exam.id)}" class="exam-secondary">إرسال للمراجعة</button>` : ""}
+            ${exam.status === "pending_review" && ["system_admin","exam_manager","exam_reviewer"].includes(currentRole) ? `<button data-approve="${esc(exam.id)}" class="exam-secondary">اعتماد الاختبار</button>` : ""}
+            ${exam.status === "approved" && ["system_admin","exam_manager","exam_organizer"].includes(currentRole) ? `<button data-open-session="${esc(exam.id)}" class="exam-primary">فتح جلسة</button>` : ""}
+          </div>
+        </article>`).join("");
+      list.querySelectorAll("[data-submit-review]").forEach(button => button.addEventListener("click", async () => {
+        try { await call("submitExamForReview")({ examId: button.dataset.submitReview }); await loadExams(); }
+        catch (error) { renderMessage(error.message, "error"); }
+      }));
+      list.querySelectorAll("[data-approve]").forEach(button => button.addEventListener("click", async () => {
+        try { await call("approveExam")({ examId: button.dataset.approve }); await loadExams(); }
+        catch (error) { renderMessage(error.message, "error"); }
+      }));
+      list.querySelectorAll("[data-open-session]").forEach(button => button.addEventListener("click", async () => {
+        try {
+          const result = await call("openExamSession")({ examId: button.dataset.openSession });
+          showSession(result.data.sessionId);
+        } catch (error) { renderMessage(error.message, "error"); }
+      }));
+    } catch (error) {
+      list.textContent = "تعذر تحميل قائمة الاختبارات: " + (error.message || "");
+    }
+  }
+
+  function showSession(sessionId) {
+    const panel = document.getElementById("sessionPanel");
+    const url = new URL("exam.html", location.href);
+    url.searchParams.set("session", sessionId);
+    panel.hidden = false;
+    panel.innerHTML = `<h2>جلسة الاختبار جاهزة</h2><p>امسح رمز QR لفتح الاختبار على جهاز المشارك.</p><div class="exam-qr-wrap"><div id="examQr"></div></div><p class="exam-session-url" id="examSessionUrl"></p><button class="exam-secondary" id="copyExamUrl">نسخ رابط الاختبار</button>`;
+    document.getElementById("examSessionUrl").textContent = url.href;
+    new QRCode(document.getElementById("examQr"), { text: url.href, width: 220, height: 220 });
+    document.getElementById("copyExamUrl").addEventListener("click", async () => {
+      await navigator.clipboard.writeText(url.href);
+      renderMessage("تم نسخ رابط الاختبار.", "success");
+    });
+    panel.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  function init() {
+    try {
+      if (!window.FIREBASE_CONFIG) throw new Error("Firebase configuration unavailable");
+      if (!firebase.apps.length) firebase.initializeApp(window.FIREBASE_CONFIG);
+      auth = firebase.auth();
+      db = firebase.database();
+      functions = firebase.app().functions("us-central1");
+      auth.onAuthStateChanged(async user => {
+        currentUser = user;
+        if (!user || user.isAnonymous) {
+          renderLogin();
+          return;
+        }
+        try { await loadAccess(); }
+        catch (error) {
+          root.innerHTML = '<section class="exam-panel"><h2>تعذر تحميل الصلاحيات</h2><p class="exam-error">' + esc(error.message) + '</p><button id="retryAccess" class="exam-secondary">إعادة المحاولة</button></section>';
+          document.getElementById("retryAccess").addEventListener("click", loadAccess);
+        }
+      });
+    } catch (error) {
+      root.innerHTML = '<section class="exam-panel"><p class="exam-error">تعذر تهيئة وحدة الاختبارات.</p></section>';
+      console.error(error);
+    }
+  }
+
+  window.addEventListener("DOMContentLoaded", init);
+})();
