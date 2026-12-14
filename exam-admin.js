@@ -157,7 +157,7 @@
     set("type", question.type || "multiple_choice");
     set("points", Number(question.points) || 1);
     if (question.type === "multiple_choice") {
-      set("options", (question.options || []).join("\\n"));
+      set("options", (question.options || []).join("\n"));
       set("correct", Number(question.correctOptionIndex || 0) + 1);
     } else {
       box.querySelector("[data-options]").hidden = true;
@@ -221,8 +221,10 @@
     try {
       const result = await call("listQuestionBankItems")();
       const questions = result.data.questions || [];
+      bankItems = Object.fromEntries(questions.map(q => [q.id, q]));
       list.innerHTML = questions.length ? questions.map(q => `
-        <article class="exam-bank-item"><div><b>${esc(q.prompt)}</b><small>${esc(q.category)} · ${q.type === "multiple_choice" ? "اختيار من متعدد" : "إجابة نصية"} · ${Number(q.points)} درجة</small></div></article>`).join("") : '<p class="exam-muted">بنك الأسئلة فارغ حالياً. يمكنك حفظ الأسئلة الجديدة فيه أثناء إنشاء الاختبار.</p>';
+        <article class="exam-bank-item"><div><b>${esc(q.prompt)}</b><small>${esc(q.category)} · ${q.type === "multiple_choice" ? "اختيار من متعدد" : "إجابة نصية"} · ${Number(q.points)} درجة</small></div><button class="exam-secondary" type="button" data-use-bank="${esc(q.id)}">إضافة إلى الاختبار</button></article>`).join("") : '<p class="exam-muted">بنك الأسئلة فارغ حالياً. يمكنك حفظ الأسئلة الجديدة فيه أثناء إنشاء الاختبار.</p>';
+      list.querySelectorAll("[data-use-bank]").forEach(button => button.addEventListener("click", () => addQuestionFromBank(bankItems[button.dataset.useBank])));
     } catch (error) {
       list.textContent = "تعذر تحميل بنك الأسئلة: " + (error.message || "");
     }
