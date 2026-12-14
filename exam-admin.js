@@ -7,6 +7,7 @@
   let currentRole = null;
   let currentUser = null;
   let questionCount = 0;
+  let bankItems = {};
 
   const root = document.querySelector(".exam-shell");
   const call = name => functions.httpsCallable(name);
@@ -107,7 +108,7 @@
       </section>
       ${currentRole === "system_admin" ? `<section class="exam-panel"><div class="exam-section-head"><h2>طلبات اعتماد المنظمين</h2><button type="button" class="exam-secondary" id="refreshRequests">تحديث الطلبات</button></div><div id="roleRequestList">جارٍ تحميل الطلبات…</div></section>` : ""}
       ${["system_admin","exam_manager","exam_grader"].includes(currentRole) ? `<section class="exam-panel"><div class="exam-section-head"><h2>التصحيح اليدوي</h2><button type="button" class="exam-secondary" id="refreshGrading">تحديث المهام</button></div><div id="gradingTasks">جارٍ تحميل مهام التصحيح…</div></section>` : ""}
-      <section class="exam-panel"><div class="exam-section-head"><h2>بنك الأسئلة المشترك</h2><button type="button" class="exam-secondary" id="refreshBank">تحديث البنك</button></div><div id="questionBankList">جارٍ تحميل بنك الأسئلة…</div></section>
+      ${["system_admin","exam_manager","exam_organizer"].includes(currentRole) ? `<section class="exam-panel"><div class="exam-section-head"><h2>بنك الأسئلة المشترك</h2><button type="button" class="exam-secondary" id="refreshBank">تحديث البنك</button></div><div id="questionBankList">جارٍ تحميل بنك الأسئلة…</div></section>` : ""}
       <section class="exam-panel exam-list-panel"><div class="exam-section-head"><h2>الاختبارات</h2><button type="button" class="exam-secondary" id="refreshExams">تحديث</button></div><div id="examList">جارٍ تحميل الاختبارات…</div></section>
       <section class="exam-panel" id="sessionPanel" hidden></section>`;
     if (!["system_admin","exam_manager","exam_organizer"].includes(currentRole)) {
@@ -146,6 +147,25 @@
     document.getElementById("questionBuilder").appendChild(box);
   }
 
+  function addQuestionFromBank(question) {
+    if (!question) return;
+    addQuestion();
+    const box = document.querySelector(".exam-question-editor:last-child");
+    const set = (field, value) => { const node = box.querySelector('[data-field="' + field + '"]'); if (node) node.value = value; };
+    set("prompt", question.prompt || "");
+    set("category", question.category || "عام");
+    set("type", question.type || "multiple_choice");
+    set("points", Number(question.points) || 1);
+    if (question.type === "multiple_choice") {
+      set("options", (question.options || []).join("\\n"));
+      set("correct", Number(question.correctOptionIndex || 0) + 1);
+    } else {
+      box.querySelector("[data-options]").hidden = true;
+    }
+    box.querySelector('[data-field="saveToBank"]').checked = false;
+    box.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
   function collectQuestions() {
     return Array.from(document.querySelectorAll(".exam-question-editor")).map(box => {
       const value = field => box.querySelector('[data-field="' + field + '"]').value;
@@ -171,7 +191,7 @@
         durationMinutes: Number(document.getElementById("examDuration").value)
       };
       const questions = collectQuestions();
-      if (!questions.length || questions.some(q => !q.prompt || !Number.isInteger(q.points) || q.points < 1 ||
+      if (!questions.length || questions.some(q => !q.prompt || !Number.isInteger(q.points) || q.points < 1 || (q.saveToBank && !q.category) ||
           (q.type === "multiple_choice" && (q.options.length < 2 || q.options.length > 6 || !Number.isInteger(q.correctOptionIndex) || q.correctOptionIndex < 0 || q.correctOptionIndex >= q.options.length)))) {
         throw new Error("أكمل بيانات جميع الأسئلة والخيارات وحدد الإجابة الصحيحة قبل الحفظ.");
       }
