@@ -108,6 +108,18 @@
     "auditLogs": {
       ".read": "auth != null && root.child('userRoles').child(auth.uid).child('active').val() == true && root.child('userRoles').child(auth.uid).child('role').val() == 'system_admin'",
       ".write": false
+    },
+    "examQuestionSets": {
+      ".read": false,
+      ".write": false
+    },
+    "employeeDirectory": {
+      ".read": false,
+      ".write": false
+    },
+    "examParticipationIndex": {
+      ".read": false,
+      ".write": false
     }
   }
 }
