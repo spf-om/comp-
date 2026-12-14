@@ -802,8 +802,8 @@ exports.closeExamSession = onCall(async request => {
     if (attempt.status === "in_progress") pending.push({ id: child.key, ...attempt });
   });
   for (const attempt of pending) {
-    await db().ref("examAttempts/" + attempt.id).update({ expiresAt: now });
-    await finalizeExpiredAttempt(attempt.id, { ...attempt, expiresAt: now });
+    await db().ref("examAttempts/" + attempt.id).update({ expiresAt: now - 1 });
+    await finalizeExpiredAttempt(attempt.id, { ...attempt, expiresAt: now - 1 });
   }
   await writeAudit(auth.uid, "exam_session_closed", "exam_session", sessionId, { attemptsFinalized: pending.length });
   return { status: "closed", attemptsFinalized: pending.length };
