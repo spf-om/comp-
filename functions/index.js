@@ -582,6 +582,45 @@ exports.saveExamAttemptProgress = onCall(async request => {
   return { status: "saved" };
 });
 
+exports.getMyExamAttempt = onCall(async request => {
+  const auth = requireAuth(request);
+  const attemptId = cleanString(request.data && request.data.attemptId, 128);
+  if (!attemptId) throw new HttpsError("invalid-argument", "معرّف المحاولة غير صالح.");
+  const attemptRef = db().ref("examAttempts/" + attemptId);
+  let attemptSnap = await attemptRef.get();
+  if (!attemptSnap.exists() || attemptSnap.val().candidateUid !== auth.uid) {
+    throw new HttpsError("permission-denied", "لا يمكن الوصول إلى هذه المحاولة.");
+  }
+  let attempt = attemptSnap.val();
+  if (attempt.status === "in_progress" && Date.now() > Number(attempt.expiresAt)) {
+    await finalizeExpiredAttempt(attemptId, attempt);
+    attemptSnap = await attemptRef.get();
+    attempt = attemptSnap.val();
+  }
+  const sessionSnap = await db().ref("examPublicSessions/" + attempt.sessionId).get();
+  if (!sessionSnap.exists()) throw new HttpsError("not-found", "جلسة الاختبار غير موجودة.");
+  const session = sessionSnap.val();
+  if (attempt.status === "submitted") {
+    if (session.resultsPublished === true) {
+      const resultSnap = await db().ref("examPublicResults/" + attempt.sessionId + "/results/" + attemptId).get();
+      if (resultSnap.exists()) return { status: "published", result: resultSnap.val() };
+    }
+    return { status: "submitted" };
+  }
+  if (attempt.status !== "in_progress" || session.status !== "open") {
+    throw new HttpsError("failed-precondition", "المحاولة مغلقة. ستظهر النتيجة بعد اعتمادها.");
+  }
+  return {
+    status: "in_progress",
+    attemptId,
+    candidateName: attempt.candidateName,
+    expiresAt: attempt.expiresAt,
+    title: session.title,
+    questions: session.questions,
+    answers: attempt.answers || {}
+  };
+});
+
 exports.submitExamAttempt = onCall(async request => {
   const auth = requireAuth(request);
   const attemptId = cleanString(request.data && request.data.attemptId, 128);
