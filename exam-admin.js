@@ -107,6 +107,7 @@
       </section>
       ${currentRole === "system_admin" ? `<section class="exam-panel"><div class="exam-section-head"><h2>طلبات اعتماد المنظمين</h2><button type="button" class="exam-secondary" id="refreshRequests">تحديث الطلبات</button></div><div id="roleRequestList">جارٍ تحميل الطلبات…</div></section>` : ""}
       ${["system_admin","exam_manager","exam_grader"].includes(currentRole) ? `<section class="exam-panel"><div class="exam-section-head"><h2>التصحيح اليدوي</h2><button type="button" class="exam-secondary" id="refreshGrading">تحديث المهام</button></div><div id="gradingTasks">جارٍ تحميل مهام التصحيح…</div></section>` : ""}
+      <section class="exam-panel"><div class="exam-section-head"><h2>بنك الأسئلة المشترك</h2><button type="button" class="exam-secondary" id="refreshBank">تحديث البنك</button></div><div id="questionBankList">جارٍ تحميل بنك الأسئلة…</div></section>
       <section class="exam-panel exam-list-panel"><div class="exam-section-head"><h2>الاختبارات</h2><button type="button" class="exam-secondary" id="refreshExams">تحديث</button></div><div id="examList">جارٍ تحميل الاختبارات…</div></section>
       <section class="exam-panel" id="sessionPanel" hidden></section>`;
     if (!["system_admin","exam_manager","exam_organizer"].includes(currentRole)) {
@@ -118,6 +119,8 @@
     document.getElementById("refreshExams").addEventListener("click", loadExams);
     const refreshGrading = document.getElementById("refreshGrading");
     if (refreshGrading) { refreshGrading.addEventListener("click", loadGradingTasks); loadGradingTasks(); }
+    const refreshBank = document.getElementById("refreshBank");
+    if (refreshBank) { refreshBank.addEventListener("click", loadQuestionBank); loadQuestionBank(); }
     const refreshRequests = document.getElementById("refreshRequests");
     if (refreshRequests) { refreshRequests.addEventListener("click", loadRoleRequests); loadRoleRequests(); }
   }
@@ -130,6 +133,8 @@
     box.innerHTML = `
       <div class="exam-section-head"><b>السؤال ${index + 1}</b><button type="button" class="exam-remove">حذف</button></div>
       <label>نص السؤال</label><textarea data-field="prompt" rows="2" required></textarea>
+      <label>تصنيف السؤال في البنك</label><input data-field="category" value="عام" maxlength="100">
+      <label class="exam-inline-check"><input data-field="saveToBank" type="checkbox"> حفظ هذا السؤال في بنك الأسئلة المشترك</label>
       <div class="exam-form-grid"><div><label>نوع السؤال</label><select data-field="type"><option value="multiple_choice">اختيار من متعدد</option><option value="short_text">إجابة نصية</option></select></div>
       <div><label>الدرجة</label><input data-field="points" type="number" min="1" max="100" value="1"></div></div>
       <div data-options><label>الخيارات — كل خيار في سطر</label><textarea data-field="options" rows="4" placeholder="الخيار الأول\nالخيار الثاني\nالخيار الثالث\nالخيار الرابع"></textarea>
@@ -145,7 +150,7 @@
     return Array.from(document.querySelectorAll(".exam-question-editor")).map(box => {
       const value = field => box.querySelector('[data-field="' + field + '"]').value;
       const type = value("type");
-      const question = { type, prompt: value("prompt").trim(), points: Number(value("points")) };
+      const question = { type, prompt: value("prompt").trim(), points: Number(value("points")), category: value("category").trim(), saveToBank: box.querySelector('[data-field="saveToBank"]').checked };
       if (type === "multiple_choice") {
         question.options = value("options").split("\n").map(x => x.trim()).filter(Boolean);
         question.correctOptionIndex = Number(value("correct")) - 1;
@@ -172,7 +177,11 @@
       }
       const created = await call("createExamDraft")(payload);
       await call("saveExamDraft")({ examId: created.data.examId, ...payload, questions });
+      for (const question of questions.filter(q => q.saveToBank)) {
+        await call("saveQuestionBankItem")({ ...question });
+      }
       renderMessage("تم حفظ مسودة الاختبار بنجاح.", "success");
+      await loadQuestionBank();
       event.currentTarget.reset();
       document.getElementById("questionBuilder").innerHTML = "";
       questionCount = 0;
@@ -182,6 +191,20 @@
       document.getElementById("createError").textContent = error.message || "تعذر حفظ الاختبار.";
     } finally {
       button.disabled = false;
+    }
+  }
+
+  async function loadQuestionBank() {
+    const list = document.getElementById("questionBankList");
+    if (!list) return;
+    list.textContent = "جارٍ تحميل بنك الأسئلة…";
+    try {
+      const result = await call("listQuestionBankItems")();
+      const questions = result.data.questions || [];
+      list.innerHTML = questions.length ? questions.map(q => `
+        <article class="exam-bank-item"><div><b>${esc(q.prompt)}</b><small>${esc(q.category)} · ${q.type === "multiple_choice" ? "اختيار من متعدد" : "إجابة نصية"} · ${Number(q.points)} درجة</small></div></article>`).join("") : '<p class="exam-muted">بنك الأسئلة فارغ حالياً. يمكنك حفظ الأسئلة الجديدة فيه أثناء إنشاء الاختبار.</p>';
+    } catch (error) {
+      list.textContent = "تعذر تحميل بنك الأسئلة: " + (error.message || "");
     }
   }
 
