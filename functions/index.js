@@ -570,6 +570,44 @@ exports.submitExamAttempt = onCall(async request => {
   return { status: "submitted", message: "تم تسليم إجابتك بنجاح. ستُعلن النتيجة بعد اعتمادها." };
 });
 
+exports.listMyGradingTasks = onCall(async request => {
+  const auth = requireAuth(request);
+  const role = await requireAnyRole(auth.uid, ["system_admin", "exam_manager", "exam_grader"]);
+  const snap = await db().ref("examGrading").get();
+  const tasks = [];
+  const entries = [];
+  snap.forEach(child => entries.push({ id: child.key, ...child.val() }));
+  for (const entry of entries) {
+    if (entry.status === "completed") continue;
+    if (role.role === "exam_grader" && entry.assignedGraderUid !== auth.uid) continue;
+    const attemptSnap = await db().ref("examAttempts/" + entry.id).get();
+    if (!attemptSnap.exists()) continue;
+    const attempt = attemptSnap.val();
+    const sessionSnap = await db().ref("examPublicSessions/" + attempt.sessionId).get();
+    if (!sessionSnap.exists()) continue;
+    const questions = sessionSnap.val().questions;
+    const questionScores = entry.questionScores || {};
+    const textQuestions = questions.map((q, index) => ({
+      index,
+      prompt: q.prompt,
+      points: q.points,
+      answer: attempt.answers && attempt.answers[index] ? attempt.answers[index].value : "",
+      score: questionScores[index] ? questionScores[index].score : null,
+      feedback: questionScores[index] ? questionScores[index].feedback || "" : ""
+    })).filter(q => q.answer && q.answer.length && q.prompt);
+    tasks.push({
+      attemptId: entry.id,
+      candidateName: attempt.candidateName,
+      sessionTitle: sessionSnap.val().title,
+      status: entry.status,
+      assignedGraderUid: entry.assignedGraderUid || null,
+      questions: textQuestions
+    });
+    if (tasks.length >= 50) break;
+  }
+  return { tasks };
+});
+
 exports.assignExamGrader = onCall(async request => {
   const auth = requireAuth(request);
   await requireAnyRole(auth.uid, ["system_admin", "exam_manager"]);
