@@ -5,6 +5,7 @@
   const sessionId = new URLSearchParams(location.search).get("session") || "";
   let auth;
   let functions;
+  let authReady;
   let activeAttempt = null;
   let timerHandle = null;
   let saveHandle = null;
@@ -29,8 +30,14 @@
       if (!firebase.apps.length) firebase.initializeApp(window.FIREBASE_CONFIG);
       auth = firebase.auth();
       functions = firebase.app().functions("us-central1");
-      auth.signInAnonymously().catch(() => showError("startError", "تعذر الاتصال. تحقق من الإنترنت ثم أعد المحاولة."));
-      document.getElementById("startForm").addEventListener("submit", begin);
+      const startButton = document.getElementById("startButton");
+      startButton.disabled = true;
+      authReady = auth.signInAnonymously().then(() => {
+        startButton.disabled = false;
+        document.getElementById("startForm").addEventListener("submit", begin);
+      }).catch(() => {
+        showError("startError", "تعذر الاتصال. تحقق من الإنترنت ثم أعد المحاولة.");
+      });
     } catch (error) {
       showError("startError", "تعذر تهيئة بوابة الاختبار.");
       console.error(error);
@@ -45,6 +52,7 @@
     button.disabled = true;
     showError("startError", "");
     try {
+      await authReady;
       if (!auth.currentUser) await auth.signInAnonymously();
       const result = await functions.httpsCallable("beginExamAttempt")({ sessionId, employeeNumber });
       activeAttempt = result.data;
