@@ -50,6 +50,64 @@
         ".read": "auth != null && auth.uid == $uid",
         ".write": "auth != null && auth.uid == $uid"
       }
+    },
+    "userRoles": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid == $uid || root.child('userRoles').child(auth.uid).child('role').val() == 'system_admin' && root.child('userRoles').child(auth.uid).child('active').val() == true)",
+        ".write": false
+      }
+    },
+    "roleRequests": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid == $uid || root.child('userRoles').child(auth.uid).child('role').val() == 'system_admin' && root.child('userRoles').child(auth.uid).child('active').val() == true)",
+        ".write": false
+      }
+    },
+    "exams": {
+      "$examId": {
+        ".read": "auth != null && root.child('userRoles').child(auth.uid).child('active').val() == true && root.child('userRoles').child(auth.uid).child('role').val() in ['system_admin','exam_manager','exam_organizer','exam_reviewer','exam_grader','report_viewer']",
+        ".write": false
+      }
+    },
+    "questionBank": {
+      "$questionId": {
+        ".read": "auth != null && root.child('userRoles').child(auth.uid).child('active').val() == true && root.child('userRoles').child(auth.uid).child('role').val() in ['system_admin','exam_manager','exam_organizer']",
+        ".write": false
+      }
+    },
+    "examPublicSessions": {
+      "$sessionId": {
+        ".read": "auth != null",
+        ".write": false
+      }
+    },
+    "examSessionKeys": {
+      "$sessionId": {
+        ".read": false,
+        ".write": false
+      }
+    },
+    "examAttempts": {
+      "$attemptId": {
+        ".read": "auth != null && (data.child('candidateUid').val() == auth.uid || (root.child('userRoles').child(auth.uid).child('active').val() == true && root.child('userRoles').child(auth.uid).child('role').val() in ['system_admin','exam_manager','exam_reviewer','exam_grader']))",
+        ".write": false
+      }
+    },
+    "examGrading": {
+      "$attemptId": {
+        ".read": "auth != null && root.child('userRoles').child(auth.uid).child('active').val() == true && (root.child('userRoles').child(auth.uid).child('role').val() in ['system_admin','exam_manager','exam_reviewer'] || data.child('assignedGraderUid').val() == auth.uid)",
+        ".write": false
+      }
+    },
+    "examApprovals": {
+      "$examId": {
+        ".read": "auth != null && root.child('userRoles').child(auth.uid).child('active').val() == true && root.child('userRoles').child(auth.uid).child('role').val() in ['system_admin','exam_manager','exam_reviewer']",
+        ".write": false
+      }
+    },
+    "auditLogs": {
+      ".read": "auth != null && root.child('userRoles').child(auth.uid).child('active').val() == true && root.child('userRoles').child(auth.uid).child('role').val() == 'system_admin'",
+      ".write": false
     }
   }
 }
