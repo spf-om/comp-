@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102b38">
+  <title>الاختبار الرسمي | صندوق الحماية الاجتماعية</title>
+  <link rel="stylesheet" href="exam.css">
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
+</head>
+<body class="exam-candidate-page">
+  <header class="exam-header">
+    <img src="assets/spf-logo.png" alt="شعار صندوق الحماية الاجتماعية">
+    <div><strong>صندوق الحماية الاجتماعية</strong><span>نظام الاختبارات الرسمية</span></div>
+  </header>
+  <main class="exam-shell" id="examApp" aria-live="polite">
+    <section class="exam-intro">
+      <p class="exam-kicker">بوابة المشارك</p>
+      <h1>الاختبار الرسمي</h1>
+      <p>أدخل الرقم الوظيفي المعتمد لبدء المحاولة.</p>
+    </section>
+    <section class="exam-panel">
+      <form id="startForm">
+        <label for="employeeNumber">الرقم الوظيفي</label>
+        <input id="employeeNumber" name="employeeNumber" autocomplete="off" required maxlength="64" inputmode="text">
+        <button class="exam-primary" id="startButton" type="submit">التحقق وبدء الاختبار</button>
+        <p id="startError" class="exam-error" role="alert"></p>
+      </form>
+      <p class="exam-note">تُستخدم بيانات الرقم الوظيفي للتحقق من أهلية المشاركة فقط. لا تُعرض الإجابات الصحيحة أثناء الاختبار.</p>
+    </section>
+  </main>
+  <script src="firebase-config.js"></script>
+  <script src="exam.js"></script>
+</body>
+</html>
