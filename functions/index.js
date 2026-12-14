@@ -431,7 +431,7 @@ exports.beginExamAttempt = onCall({ secrets: [employeeIdHmacSecret] }, async req
     if (priorSnap && priorSnap.exists() && priorSnap.val().candidateUid === auth.uid) {
       const prior = priorSnap.val();
       if (prior.status === "in_progress" && Date.now() <= Number(prior.expiresAt)) {
-        return { attemptId: priorId, candidateName: prior.candidateName, expiresAt: prior.expiresAt, questions: session.questions, resumed: true };
+        return { attemptId: priorId, candidateName: prior.candidateName, expiresAt: prior.expiresAt, questions: session.questions, answers: prior.answers || {}, resumed: true };
       }
       if (prior.status === "submitted") {
         throw new HttpsError("already-exists", "تم تسليم إجابتك مسبقاً. ستظهر النتيجة بعد اعتمادها.");
@@ -451,7 +451,46 @@ exports.beginExamAttempt = onCall({ secrets: [employeeIdHmacSecret] }, async req
     expiresAt,
     answers: {}
   });
-  return { attemptId: attemptRef.key, candidateName: employeeSnap.val().fullName, expiresAt, questions: session.questions };
+  return { attemptId: attemptRef.key, candidateName: employeeSnap.val().fullName, expiresAt, questions: session.questions, answers: {} };
+});
+
+exports.saveExamAttemptProgress = onCall(async request => {
+  const auth = requireAuth(request);
+  const attemptId = cleanString(request.data && request.data.attemptId, 128);
+  const answers = request.data && request.data.answers;
+  if (!attemptId || !answers || typeof answers !== "object" || Array.isArray(answers)) {
+    throw new HttpsError("invalid-argument", "بيانات الحفظ غير صالحة.");
+  }
+  const attemptRef = db().ref("examAttempts/" + attemptId);
+  const attemptSnap = await attemptRef.get();
+  if (!attemptSnap.exists() || attemptSnap.val().candidateUid !== auth.uid) {
+    throw new HttpsError("permission-denied", "لا يمكن تعديل محاولة لا تخص هذا المستخدم.");
+  }
+  const attempt = attemptSnap.val();
+  if (attempt.status !== "in_progress" || Date.now() > Number(attempt.expiresAt)) {
+    throw new HttpsError("failed-precondition", "انتهى وقت المحاولة.");
+  }
+  const sessionSnap = await db().ref("examPublicSessions/" + attempt.sessionId).get();
+  if (!sessionSnap.exists()) throw new HttpsError("not-found", "جلسة الاختبار غير موجودة.");
+  const questions = sessionSnap.val().questions;
+  const normalized = {};
+  for (const [indexText, raw] of Object.entries(answers)) {
+    if (!/^\\d+$/.test(indexText)) throw new HttpsError("invalid-argument", "رقم السؤال غير صالح.");
+    const index = Number(indexText);
+    const q = questions[index];
+    if (!q) throw new HttpsError("invalid-argument", "السؤال غير موجود.");
+    if (q.type === "multiple_choice") {
+      const choice = raw === null ? null : Number(raw);
+      if (choice !== null && (!Number.isInteger(choice) || choice < 0 || choice >= q.options.length)) {
+        throw new HttpsError("invalid-argument", "الخيار المحدد غير صالح.");
+      }
+      normalized[index] = { value: choice };
+    } else {
+      normalized[index] = { value: cleanString(raw, Number(q.maxLength) || 2000) };
+    }
+  }
+  await attemptRef.child("answers").update(normalized);
+  return { status: "saved" };
 });
 
 exports.submitExamAttempt = onCall(async request => {
