@@ -259,13 +259,33 @@
     const url = new URL("exam.html", location.href);
     url.searchParams.set("session", sessionId);
     panel.hidden = false;
-    panel.innerHTML = `<h2>جلسة الاختبار جاهزة</h2><p>امسح رمز QR لفتح الاختبار على جهاز المشارك.</p><div class="exam-qr-wrap"><div id="examQr"></div></div><p class="exam-session-url" id="examSessionUrl"></p><button class="exam-secondary" id="copyExamUrl">نسخ رابط الاختبار</button>`;
+    panel.innerHTML = `<h2>جلسة الاختبار جاهزة</h2><p>امسح رمز QR لفتح الاختبار على جهاز المشارك.</p><div class="exam-qr-wrap"><div id="examQr"></div></div><p class="exam-session-url" id="examSessionUrl"></p><button class="exam-secondary" id="copyExamUrl">نسخ رابط الاختبار</button><div id="sessionActions"></div>`;
     document.getElementById("examSessionUrl").textContent = url.href;
     new QRCode(document.getElementById("examQr"), { text: url.href, width: 220, height: 220 });
     document.getElementById("copyExamUrl").addEventListener("click", async () => {
       await navigator.clipboard.writeText(url.href);
       renderMessage("تم نسخ رابط الاختبار.", "success");
     });
+    const actions = document.getElementById("sessionActions");
+    const addAction = (label, action, next) => {
+      actions.innerHTML = `<button class="exam-primary" id="sessionActionButton">${label}</button><p id="sessionActionStatus" class="exam-muted"></p>`;
+      document.getElementById("sessionActionButton").addEventListener("click", async event => {
+        event.currentTarget.disabled = true;
+        try {
+          await call(action)({ sessionId });
+          if (next) next();
+          else document.getElementById("sessionActionStatus").textContent = "تم تنفيذ الإجراء بنجاح.";
+        } catch (error) {
+          document.getElementById("sessionActionStatus").textContent = error.message || "تعذر تنفيذ الإجراء.";
+          event.currentTarget.disabled = false;
+        }
+      });
+    };
+    const showApprove = () => addAction("اعتماد النتائج بعد التصحيح", "approveExamResults", showPublish);
+    const showPublish = () => addAction("إعلان النتائج للمشاركين", "publishExamResults", () => {
+      actions.innerHTML = '<p class="exam-notice success">تم إعلان النتائج بعد الاعتماد.</p>';
+    });
+    addAction("إغلاق جلسة الاختبار", "closeExamSession", showApprove);
     panel.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
