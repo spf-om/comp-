@@ -663,6 +663,23 @@ exports.gradeShortAnswers = onCall(async request => {
   return { status: complete ? "completed" : "in_progress", manualScore };
 });
 
+exports.closeExamSession = onCall(async request => {
+  const auth = requireAuth(request);
+  const sessionId = cleanString(request.data && request.data.sessionId, 128);
+  const sessionRef = db().ref("examPublicSessions/" + sessionId);
+  const sessionSnap = await sessionRef.get();
+  if (!sessionSnap.exists()) throw new HttpsError("not-found", "جلسة الاختبار غير موجودة.");
+  const session = sessionSnap.val();
+  const { role, exam } = await requireExamEditor(auth.uid, session.examId);
+  if (session.openedBy !== auth.uid && role.role === "exam_organizer" && exam.ownerUid !== auth.uid) {
+    throw new HttpsError("permission-denied", "لا تملك صلاحية إغلاق هذه الجلسة.");
+  }
+  if (session.status === "closed") return { status: "closed" };
+  await sessionRef.update({ status: "closed", closedAt: ServerValue.TIMESTAMP, closedBy: auth.uid });
+  await writeAudit(auth.uid, "exam_session_closed", "exam_session", sessionId);
+  return { status: "closed" };
+});
+
 async function finalizeExpiredAttempt(attemptId, attempt) {
   if (attempt.status !== "in_progress" || Date.now() <= Number(attempt.expiresAt)) return attempt;
   const [sessionSnap, keySnap] = await Promise.all([
@@ -719,6 +736,14 @@ exports.approveExamResults = onCall(async request => {
   const sessionRef = db().ref("examPublicSessions/" + sessionId);
   const sessionSnap = await sessionRef.get();
   if (!sessionSnap.exists()) throw new HttpsError("not-found", "جلسة الاختبار غير موجودة.");
+  let session = sessionSnap.val();
+  if (session.status !== "closed") {
+    if (Date.now() < Number(session.endsAt)) {
+      throw new HttpsError("failed-precondition", "أغلق جلسة الاختبار قبل اعتماد النتائج.");
+    }
+    await sessionRef.update({ status: "closed", closedAt: ServerValue.TIMESTAMP, closedBy: "system_timeout" });
+    session = { ...session, status: "closed" };
+  }
   const attemptsSnap = await db().ref("examAttempts").orderByChild("sessionId").equalTo(sessionId).get();
   const attempts = [];
   attemptsSnap.forEach(child => attempts.push({ id: child.key, ...child.val() }));
@@ -736,7 +761,7 @@ exports.approveExamResults = onCall(async request => {
     approvedBy: auth.uid,
     approvedAt: ServerValue.TIMESTAMP
   };
-  await db().ref("examApprovals/" + sessionSnap.val().examId + "/" + sessionId).set(approval);
+  await db().ref("examApprovals/" + session.examId + "/" + sessionId).set(approval);
   await sessionRef.update({ resultsApprovalStatus: "approved", resultsApprovedBy: auth.uid, resultsApprovedAt: ServerValue.TIMESTAMP });
   await writeAudit(auth.uid, "exam_results_approved", "exam_session", sessionId, { attemptCount: attempts.length });
   return { status: "approved", attemptCount: attempts.length };
