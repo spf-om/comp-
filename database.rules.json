@@ -89,7 +89,7 @@
     },
     "examAttempts": {
       "$attemptId": {
-        ".read": "auth != null && (data.child('candidateUid').val() == auth.uid || (root.child('userRoles').child(auth.uid).child('active').val() == true && (root.child('userRoles').child(auth.uid).child('role').val() == 'system_admin' || root.child('userRoles').child(auth.uid).child('role').val() == 'exam_manager' || root.child('userRoles').child(auth.uid).child('role').val() == 'exam_reviewer' || root.child('userRoles').child(auth.uid).child('role').val() == 'exam_grader')))",
+        ".read": "auth != null && ((data.child('candidateUid').val() == auth.uid && root.child('examPublicSessions').child(data.child('sessionId').val()).child('resultsPublished').val() == true) || (root.child('userRoles').child(auth.uid).child('active').val() == true && (root.child('userRoles').child(auth.uid).child('role').val() == 'system_admin' || root.child('userRoles').child(auth.uid).child('role').val() == 'exam_manager' || root.child('userRoles').child(auth.uid).child('role').val() == 'exam_reviewer' || root.child('userRoles').child(auth.uid).child('role').val() == 'exam_grader')))",
         ".write": false
       }
     },
