@@ -64,8 +64,9 @@
       }
     },
     "exams": {
+      ".read": "auth != null && root.child('userRoles').child(auth.uid).child('active').val() == true && (root.child('userRoles').child(auth.uid).child('role').val() == 'system_admin' || root.child('userRoles').child(auth.uid).child('role').val() == 'exam_manager' || root.child('userRoles').child(auth.uid).child('role').val() == 'exam_organizer' || root.child('userRoles').child(auth.uid).child('role').val() == 'exam_reviewer' || root.child('userRoles').child(auth.uid).child('role').val() == 'exam_grader' || root.child('userRoles').child(auth.uid).child('role').val() == 'report_viewer')",
+      ".write": false,
       "$examId": {
-        ".read": "auth != null && root.child('userRoles').child(auth.uid).child('active').val() == true && (root.child('userRoles').child(auth.uid).child('role').val() == 'system_admin' || root.child('userRoles').child(auth.uid).child('role').val() == 'exam_manager' || root.child('userRoles').child(auth.uid).child('role').val() == 'exam_organizer' || root.child('userRoles').child(auth.uid).child('role').val() == 'exam_reviewer' || root.child('userRoles').child(auth.uid).child('role').val() == 'exam_grader' || root.child('userRoles').child(auth.uid).child('role').val() == 'report_viewer')",
         ".write": false
       }
     },
