@@ -10,6 +10,7 @@
   let timerHandle = null;
   let saveHandle = null;
   let saving = false;
+  const storageKey = "spf-official-exam-attempt:" + sessionId;
 
   const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, ch => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
@@ -32,9 +33,12 @@
       functions = firebase.app().functions("us-central1");
       const startButton = document.getElementById("startButton");
       startButton.disabled = true;
-      authReady = auth.signInAnonymously().then(() => {
-        startButton.disabled = false;
-        document.getElementById("startForm").addEventListener("submit", begin);
+      authReady = auth.signInAnonymously().then(async () => {
+        const recovered = await recoverAttempt();
+        if (!recovered) {
+          startButton.disabled = false;
+          document.getElementById("startForm").addEventListener("submit", begin);
+        }
       }).catch(() => {
         showError("startError", "تعذر الاتصال. تحقق من الإنترنت ثم أعد المحاولة.");
       });
@@ -56,11 +60,74 @@
       if (!auth.currentUser) await auth.signInAnonymously();
       const result = await functions.httpsCallable("beginExamAttempt")({ sessionId, employeeNumber });
       activeAttempt = result.data;
+      localStorage.setItem(storageKey, activeAttempt.attemptId);
       renderAttempt();
     } catch (error) {
       showError("startError", error.message || "تعذر بدء الاختبار. تحقق من الرقم الوظيفي ورمز الاختبار.");
       button.disabled = false;
     }
+  }
+
+  async function recoverAttempt() {
+    let attemptId = "";
+    try { attemptId = localStorage.getItem(storageKey) || ""; } catch (error) {}
+    if (!attemptId) return false;
+    const button = document.getElementById("startButton");
+    if (button) button.disabled = true;
+    try {
+      const result = await functions.httpsCallable("getMyExamAttempt")({ attemptId });
+      const data = result.data;
+      if (data.status === "published") {
+        renderPublishedResult(data.result);
+      } else if (data.status === "submitted") {
+        renderWaitingResult();
+      } else {
+        activeAttempt = data;
+        renderAttempt();
+      }
+    } catch (error) {
+      showError("startError", error.message || "تعذر استعادة المحاولة السابقة. أعد تحميل الصفحة.");
+    }
+    return true;
+  }
+
+  function renderWaitingResult() {
+    appRoot.innerHTML = `
+      <section class="exam-panel exam-complete">
+        <div class="exam-complete-mark">✓</div>
+        <h1>تم تسليم إجابتك</h1>
+        <p>تم حفظ المحاولة بنجاح. لن تظهر الدرجة أو الإجابات الصحيحة إلا بعد اعتماد النتائج وإعلانها.</p>
+        <button class="exam-primary" id="checkPublishedResult">التحقق من إعلان النتيجة</button>
+        <p id="resultCheckStatus" class="exam-muted"></p>
+      </section>`;
+    document.getElementById("checkPublishedResult").addEventListener("click", checkPublishedResult);
+  }
+
+  async function checkPublishedResult() {
+    const status = document.getElementById("resultCheckStatus");
+    const button = document.getElementById("checkPublishedResult");
+    button.disabled = true;
+    try {
+      const attemptId = localStorage.getItem(storageKey);
+      const result = await functions.httpsCallable("getMyExamAttempt")({ attemptId });
+      if (result.data.status === "published") renderPublishedResult(result.data.result);
+      else status.textContent = "لم تُعلن النتائج بعد. يمكنك التحقق لاحقاً.";
+    } catch (error) {
+      status.textContent = error.message || "تعذر التحقق من النتيجة.";
+    } finally {
+      if (document.getElementById("checkPublishedResult")) document.getElementById("checkPublishedResult").disabled = false;
+    }
+  }
+
+  function renderPublishedResult(result) {
+    appRoot.innerHTML = `
+      <section class="exam-panel exam-complete">
+        <div class="exam-complete-mark">✓</div>
+        <h1>تم إعلان نتيجة الاختبار</h1>
+        <p>الدرجة النهائية: <strong>${Number(result.totalScore)}</strong></p>
+        <p>الترتيب: <strong>${Number(result.rank)}</strong></p>
+        <p class="exam-note">تم اعتماد النتيجة وإعلانها من الجهة المختصة.</p>
+      </section>`;
   }
 
   function renderAttempt() {
@@ -177,13 +244,7 @@
     try {
       const answers = collectAnswers();
       await functions.httpsCallable("submitExamAttempt")({ attemptId: activeAttempt.attemptId, answers });
-      appRoot.innerHTML = `
-        <section class="exam-panel exam-complete">
-          <div class="exam-complete-mark">✓</div>
-          <h1>تم تسليم إجابتك بنجاح</h1>
-          <p>${automatic ? "انتهى الوقت وتم إرسال الإجابات المحفوظة." : "وصلت إجاباتك إلى النظام."}</p>
-          <p class="exam-note">ستُعلن النتيجة بعد اكتمال التصحيح واعتمادها من الجهة المختصة.</p>
-        </section>`;
+      renderWaitingResult();
     } catch (error) {
       button.disabled = false;
       showError("submitError", error.message || "تعذر تسليم الإجابات. حاول مرة أخرى.");
