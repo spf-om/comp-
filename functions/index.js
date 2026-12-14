@@ -506,9 +506,13 @@ exports.submitExamAttempt = onCall(async request => {
     throw new HttpsError("permission-denied", "لا يمكن تسليم محاولة لا تخص هذا المستخدم.");
   }
   const attempt = attemptSnap.val();
-  if (attempt.status !== "in_progress" || Date.now() > Number(attempt.expiresAt)) {
-    throw new HttpsError("failed-precondition", "انتهى وقت المحاولة أو تم تسليمها مسبقاً.");
+  if (attempt.status !== "in_progress") {
+    throw new HttpsError("failed-precondition", "تم تسليم المحاولة مسبقاً.");
   }
+  const expired = Date.now() > Number(attempt.expiresAt);
+  const submittedAnswers = expired
+    ? Object.fromEntries(Object.entries(attempt.answers || {}).map(([key, item]) => [key, item && item.value]))
+    : answers;
   const [sessionSnap, keySnap] = await Promise.all([
     db().ref("examPublicSessions/" + attempt.sessionId).get(),
     db().ref("examSessionKeys/" + attempt.sessionId + "/questions").get()
@@ -523,7 +527,7 @@ exports.submitExamAttempt = onCall(async request => {
   let hasManual = false;
   const normalizedAnswers = {};
   questions.forEach((q, index) => {
-    const raw = answers[index];
+    const raw = submittedAnswers[index];
     if (q.type === "multiple_choice") {
       const choice = raw === undefined || raw === null ? null : Number(raw);
       if (choice !== null && (!Number.isInteger(choice) || choice < 0 || choice >= q.options.length)) {
@@ -650,6 +654,55 @@ exports.gradeShortAnswers = onCall(async request => {
   return { status: complete ? "completed" : "in_progress", manualScore };
 });
 
+async function finalizeExpiredAttempt(attemptId, attempt) {
+  if (attempt.status !== "in_progress" || Date.now() <= Number(attempt.expiresAt)) return attempt;
+  const [sessionSnap, keySnap] = await Promise.all([
+    db().ref("examPublicSessions/" + attempt.sessionId).get(),
+    db().ref("examSessionKeys/" + attempt.sessionId + "/questions").get()
+  ]);
+  if (!sessionSnap.exists() || !keySnap.exists()) {
+    throw new HttpsError("failed-precondition", "تعذر إغلاق محاولة منتهية بسبب نقص بيانات الجلسة.");
+  }
+  const questions = sessionSnap.val().questions;
+  const keys = keySnap.val();
+  const saved = attempt.answers || {};
+  let autoScore = 0;
+  let hasManual = false;
+  const normalizedAnswers = {};
+  questions.forEach((q, index) => {
+    const raw = saved[index] ? saved[index].value : null;
+    if (q.type === "multiple_choice") {
+      const choice = raw === null || raw === undefined ? null : Number(raw);
+      if (choice !== null && choice === Number(keys[index].correctOptionIndex)) autoScore += Number(q.points);
+      normalizedAnswers[index] = { value: choice };
+    } else {
+      const value = cleanString(raw, Number(q.maxLength) || 2000);
+      normalizedAnswers[index] = { value };
+      if (value) hasManual = true;
+    }
+  });
+  const gradingStatus = hasManual ? "pending_manual" : "auto_graded";
+  await db().ref("examAttempts/" + attemptId).update({
+    answers: normalizedAnswers,
+    status: "submitted",
+    submittedAt: ServerValue.TIMESTAMP,
+    autoScore,
+    manualScore: 0,
+    totalScore: autoScore,
+    gradingStatus,
+    autoSubmittedAfterExpiry: true
+  });
+  if (hasManual) {
+    await db().ref("examGrading/" + attemptId).set({
+      attemptId,
+      assignedGraderUid: null,
+      status: "pending",
+      createdAt: ServerValue.TIMESTAMP
+    });
+  }
+  return { ...attempt, status: "submitted", autoScore, manualScore: 0, totalScore: autoScore, gradingStatus };
+}
+
 exports.approveExamResults = onCall(async request => {
   const auth = requireAuth(request);
   await requireAnyRole(auth.uid, ["system_admin", "exam_manager", "exam_reviewer"]);
@@ -661,6 +714,9 @@ exports.approveExamResults = onCall(async request => {
   const attempts = [];
   attemptsSnap.forEach(child => attempts.push({ id: child.key, ...child.val() }));
   if (!attempts.length) throw new HttpsError("failed-precondition", "لا توجد محاولات لتدقيق نتائجها.");
+  for (let i = 0; i < attempts.length; i++) {
+    attempts[i] = await finalizeExpiredAttempt(attempts[i].id, attempts[i]);
+  }
   if (attempts.some(a => a.status !== "submitted" || a.gradingStatus === "pending_manual")) {
     throw new HttpsError("failed-precondition", "لا يمكن اعتماد النتائج قبل اكتمال تسليم وتصحيح جميع المحاولات.");
   }
