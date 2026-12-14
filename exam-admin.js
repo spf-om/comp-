@@ -106,6 +106,7 @@
         </form>
       </section>
       ${currentRole === "system_admin" ? `<section class="exam-panel"><div class="exam-section-head"><h2>طلبات اعتماد المنظمين</h2><button type="button" class="exam-secondary" id="refreshRequests">تحديث الطلبات</button></div><div id="roleRequestList">جارٍ تحميل الطلبات…</div></section>` : ""}
+      ${["system_admin","exam_manager","exam_grader"].includes(currentRole) ? `<section class="exam-panel"><div class="exam-section-head"><h2>التصحيح اليدوي</h2><button type="button" class="exam-secondary" id="refreshGrading">تحديث المهام</button></div><div id="gradingTasks">جارٍ تحميل مهام التصحيح…</div></section>` : ""}
       <section class="exam-panel exam-list-panel"><div class="exam-section-head"><h2>الاختبارات</h2><button type="button" class="exam-secondary" id="refreshExams">تحديث</button></div><div id="examList">جارٍ تحميل الاختبارات…</div></section>
       <section class="exam-panel" id="sessionPanel" hidden></section>`;
     if (!["system_admin","exam_manager","exam_organizer"].includes(currentRole)) {
@@ -115,6 +116,8 @@
     document.getElementById("addQuestion").addEventListener("click", addQuestion);
     document.getElementById("createExamForm").addEventListener("submit", createExam);
     document.getElementById("refreshExams").addEventListener("click", loadExams);
+    const refreshGrading = document.getElementById("refreshGrading");
+    if (refreshGrading) { refreshGrading.addEventListener("click", loadGradingTasks); loadGradingTasks(); }
     const refreshRequests = document.getElementById("refreshRequests");
     if (refreshRequests) { refreshRequests.addEventListener("click", loadRoleRequests); loadRoleRequests(); }
   }
@@ -179,6 +182,50 @@
       document.getElementById("createError").textContent = error.message || "تعذر حفظ الاختبار.";
     } finally {
       button.disabled = false;
+    }
+  }
+
+  async function loadGradingTasks() {
+    const list = document.getElementById("gradingTasks");
+    if (!list) return;
+    list.textContent = "جارٍ تحميل مهام التصحيح…";
+    try {
+      const result = await call("listMyGradingTasks")();
+      const tasks = result.data.tasks || [];
+      if (!tasks.length) { list.innerHTML = '<p class="exam-muted">لا توجد إجابات نصية بانتظار التصحيح.</p>'; return; }
+      list.innerHTML = tasks.map(task => `
+        <article class="exam-question-editor">
+          <h3>${esc(task.candidateName)} — ${esc(task.sessionTitle)}</h3>
+          <small>رقم المحاولة: ${esc(task.attemptId)}</small>
+          ${task.questions.map(q => `
+            <div class="exam-grade-question">
+              <b>${esc(q.prompt)} (${Number(q.points)} درجة)</b>
+              <p class="exam-answer-text">${esc(q.answer)}</p>
+              <label>الدرجة</label><input data-grade-score="${q.index}" type="number" min="0" max="${Number(q.points)}" value="${q.score === null ? "" : Number(q.score)}">
+              <label>ملاحظات للمشارك (اختياري)</label><textarea data-grade-feedback="${q.index}" rows="2">${esc(q.feedback)}</textarea>
+            </div>`).join("")}
+          <button class="exam-primary" data-save-grades="${esc(task.attemptId)}">حفظ التصحيح</button>
+        </article>`).join("");
+      list.querySelectorAll("[data-save-grades]").forEach(button => button.addEventListener("click", async () => {
+        const card = button.closest(".exam-question-editor");
+        const scores = {};
+        const feedback = {};
+        card.querySelectorAll("[data-grade-score]").forEach(input => {
+          if (input.value !== "") scores[input.dataset.gradeScore] = Number(input.value);
+        });
+        card.querySelectorAll("[data-grade-feedback]").forEach(input => feedback[input.dataset.gradeFeedback] = input.value);
+        button.disabled = true;
+        try {
+          const result = await call("gradeShortAnswers")({ attemptId: button.dataset.saveGrades, scores, feedback });
+          renderMessage(result.data.status === "completed" ? "اكتمل تصحيح الإجابات النصية." : "تم حفظ التصحيح الجزئي.", "success");
+          await loadGradingTasks();
+        } catch (error) {
+          renderMessage(error.message || "تعذر حفظ التصحيح.", "error");
+          button.disabled = false;
+        }
+      }));
+    } catch (error) {
+      list.textContent = "تعذر تحميل مهام التصحيح: " + (error.message || "");
     }
   }
 
