@@ -426,6 +426,17 @@ exports.beginExamAttempt = onCall({ secrets: [employeeIdHmacSecret] }, async req
   const attemptRef = db().ref("examAttempts").push();
   const reservation = await indexRef.transaction(current => current === null ? { attemptId: attemptRef.key, createdAt: now } : undefined);
   if (!reservation.committed) {
+    const priorId = reservation.snapshot.val() && reservation.snapshot.val().attemptId;
+    const priorSnap = priorId ? await db().ref("examAttempts/" + priorId).get() : null;
+    if (priorSnap && priorSnap.exists() && priorSnap.val().candidateUid === auth.uid) {
+      const prior = priorSnap.val();
+      if (prior.status === "in_progress" && Date.now() <= Number(prior.expiresAt)) {
+        return { attemptId: priorId, candidateName: prior.candidateName, expiresAt: prior.expiresAt, questions: session.questions, resumed: true };
+      }
+      if (prior.status === "submitted") {
+        throw new HttpsError("already-exists", "تم تسليم إجابتك مسبقاً. ستظهر النتيجة بعد اعتمادها.");
+      }
+    }
     throw new HttpsError("already-exists", "يوجد تسجيل سابق لهذا الرقم الوظيفي في الاختبار.");
   }
   const expiresAt = Math.min(Number(session.endsAt), now + Number(session.durationMinutes) * 60 * 1000);
