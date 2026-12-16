@@ -32,7 +32,7 @@ function render(){
   if(fresh){
     lastState=phase;document.body.dataset.phase=state;window.fxScene(state==="lesson"?"lobby":state);
     if(state==="question"){window.fxEvent("questionStart");window.fxEvent("countdown");announceArena("بدأ التحدي","السؤال "+(index+1));}
-    if(state==="review"){const entries=Object.values(answers[index]||{}),correct=entries.filter(a=>+a.choice===+(room.reveal?.correctIndex)).length;window.fxEvent("reveal",{correct,total:entries.length});if(correct&&correct>=entries.length-correct)window.fxEvent("correct");else if(entries.length>correct)window.fxEvent("wrong");announceArena("تم كشف الإجابة","الإجابات الصحيحة: "+correct+" من "+entries.length);}
+    if(state==="review"){const entries=Object.values(answers[index]||{});if(room.mode==="exam"){announceArena("تم تسجيل الإجابات","لن يتم كشف الحلول قبل انتهاء الاختبار.");}else{const correct=entries.filter(a=>+a.choice===+(room.reveal?.correctIndex)).length;window.fxEvent("reveal",{correct,total:entries.length});if(correct&&correct>=entries.length-correct)window.fxEvent("correct");else if(entries.length>correct)window.fxEvent("wrong");announceArena("تم كشف الإجابة","الإجابات الصحيحة: "+correct+" من "+entries.length);}}
     if(state==="finished"){window.fxEvent("win");if(room.mode!=="exam"||room.resultsPublished)window.confetti();announceArena(room.mode==="exam"?"انتهى الاختبار":"انتهت المسابقة",room.mode==="exam"?(room.resultsPublished?"تم نشر النتائج":"النتائج بانتظار النشر"):"تهانينا للفائزين وأصحاب المراكز الأولى");}
   }
   if(state==="lobby"){
