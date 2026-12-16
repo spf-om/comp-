@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#102b38">
 <title>صندوق الحماية الاجتماعية — قسم إدارة علاقات المتعاملين</title>
-<link rel="stylesheet" href="app.css?v=20261210-qr-center"><link rel="stylesheet" href="experience.css?v=20261210-multi-organizer">
+<link rel="stylesheet" href="app.css?v=20261210-qr-center"><link rel="stylesheet" href="experience.css?v=20261216-interactive-exams-4">
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -12,7 +12,7 @@
 </head>
 <body class="admin-page">
 <header class="site-header">
-  <div class="br"><img class="spf-logo" src="assets/spf-logo.png" alt="شعار صندوق الحماية الاجتماعية"><div class="brand-copy"><b>قسم إدارة علاقات المتعاملين</b><small>منصة المسابقات التفاعلية</small></div></div>
+  <div class="br"><img class="spf-logo" src="assets/spf-logo.png" alt="شعار صندوق الحماية الاجتماعية"><div class="brand-copy"><b>قسم إدارة علاقات المتعاملين</b><small>منصة المسابقات والاختبارات التفاعلية</small></div></div>
   <div class="header-actions"><span id="organizerGreeting" class="mut"></span><span id="code" class="gold"></span><button id="fxb" class="ghost sound-toggle" type="button" aria-label="تشغيل أو كتم المؤثرات الصوتية">🔊 الصوت</button><button id="out" class="ghost" hidden>خروج</button></div>
 </header>
 <main class="app-main">
@@ -33,9 +33,9 @@
 <p class="mut auth-switch">لديك حساب بالفعل؟ <button id="showLogin" class="text-action" type="button">تسجيل الدخول</button></p>
 </div>
 <p id="le" class="err" role="alert"></p></section>
-<section id="edit" hidden><section class="box project-library"><div class="project-head"><div><p class="eyebrow">مكتبة المنظّم</p><h2>مسابقاتي المحفوظة</h2><p class="mut">احفظ قوالب مسابقاتك وافتحها أو انسخها في أي وقت.</p></div><button id="refreshProjects" class="ghost" type="button">↻ تحديث</button></div><div id="projectList" class="project-list"><p class="mut">جارٍ تحميل المسابقات المحفوظة…</p></div></section><div class="box"><div class="project-actions"><button id="saveProject" class="go" type="button">حفظ المسابقة</button><button id="newProject" class="ghost" type="button">مسابقة جديدة</button><span id="saveStatus" class="mut" aria-live="polite"></span></div><input id="title" placeholder="اسم المسابقة" value="تحدي المعرفة"><label>مدة السؤال (ثانية)</label><input id="sec" type="number" min="5" max="120" value="20"></div><div id="qlist"></div><div class="row"><button id="add" class="ghost">＋ سؤال</button><button id="create" class="go">إنشاء المسابقة</button></div><p id="err" class="err"></p></section>
-<section id="run" hidden><div id="qrBox"><div id="qr" class="qr"></div><p class="mut">امسح الرمز للانضمام</p><button id="copy" class="ghost">نسخ الرابط</button></div><div id="stage"></div><div class="row"><button id="next" class="go"></button></div><div class="row editor-return"><button id="editQuestions" class="ghost" type="button">إنهاء الجلسة والعودة لإعداد مسابقة جديدة</button></div><div id="fin" class="row" hidden><button id="again" class="go">إعادة المسابقة</button><button id="back" class="ghost">لوحة التحكم</button></div></section>
+<section id="edit" hidden><section class="box project-library"><div class="project-head"><div><p class="eyebrow">مكتبة المنظّم</p><h2>أنشطتي المحفوظة</h2><p class="mut">احفظ قوالب المسابقات والاختبارات وافتحها أو انسخها في أي وقت.</p></div><button id="refreshProjects" class="ghost" type="button">↻ تحديث</button></div><div id="projectList" class="project-list"><p class="mut">جارٍ تحميل المسابقات المحفوظة…</p></div></section><div class="box"><div class="project-actions"><button id="saveProject" class="go" type="button">حفظ النشاط</button><button id="newProject" class="ghost" type="button">نشاط جديد</button><span id="saveStatus" class="mut" aria-live="polite"></span></div><input id="title" placeholder="اسم النشاط" value="تحدي المعرفة"><label for="activityMode">نوع النشاط</label><select id="activityMode"><option value="competition">مسابقة تفاعلية — نقاط وسرعة</option><option value="exam">اختبار إلكتروني — درجات فقط</option></select><label>مدة السؤال (ثانية)</label><input id="sec" type="number" min="5" max="120" value="20"><div id="resultPolicyWrap" hidden><label for="resultPolicy">سياسة إظهار النتائج</label><select id="resultPolicy"><option value="immediate">إظهار النتائج فور انتهاء الاختبار</option><option value="manual">تأجيل النتائج حتى أنشرها يدوياً</option></select><p class="mut">يمكنك مراجعة النتائج وتنزيل التقارير قبل نشرها للمشاركين.</p></div></div><div id="qlist"></div><div class="row"><button id="add" class="ghost">＋ سؤال</button><button id="create" class="go">إنشاء المسابقة</button></div><p id="err" class="err"></p></section>
+<section id="run" hidden><div id="qrBox"><div id="qr" class="qr"></div><p class="mut">امسح الرمز للانضمام</p><button id="copy" class="ghost">نسخ الرابط</button></div><div id="stage"></div><div class="row"><button id="next" class="go"></button></div><div class="row editor-return"><button id="editQuestions" class="ghost" type="button">إنهاء الجلسة والعودة لإعداد مسابقة جديدة</button></div><div id="fin" class="row" hidden><button id="publishResults" class="go" hidden>نشر النتائج للمشاركين</button><button id="downloadCsv" class="ghost" hidden>تنزيل تقرير Excel (CSV)</button><button id="downloadPdf" class="ghost" hidden>تقرير PDF / طباعة</button><button id="again" class="go">إعادة النشاط</button><button id="back" class="ghost">لوحة التحكم</button></div></section>
 </main>
 <footer class="site-footer">صندوق الحماية الاجتماعية - قسم إدارة علاقات المتعاملين</footer>
-<script src="firebase-config.js"></script><script src="fx.js"></script><script src="admin.js?v=20261210-multi-organizer"></script>
+<script src="firebase-config.js"></script><script src="fx.js"></script><script src="admin.js?v=20261216-interactive-exams-4"></script>
 </body></html>

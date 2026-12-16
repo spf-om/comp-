@@ -1,0 +1,15 @@
+{
+  "name": "spf-official-exams-functions",
+  "private": true,
+  "description": "Trusted backend for the SPF official examination module.",
+  "main": "index.js",
+  "engines": { "node": "20" },
+  "scripts": {
+    "test": "node --test",
+    "lint:syntax": "node --check index.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.2",
+    "firebase-functions": "^6.3.2"
+  }
+}

@@ -4,6 +4,7 @@ on:
     branches:
       - main
       - feature/admin-participant-separation
+      - feature/official-exams
   pull_request:
     branches:
       - main
@@ -17,11 +18,17 @@ jobs:
           node-version: 20
       - name: Check JavaScript syntax
         run: |
-          for file in admin.js join.js display.js fx.js app.js; do
+          for file in admin.js join.js display.js fx.js app.js exam-admin.js exam.js functions/index.js; do
             node --check "$file"
           done
+      - name: Install official exams backend dependencies
+        run: npm install --prefix functions
+      - name: Run official exams backend tests
+        run: npm test --prefix functions
       - name: Validate Firebase rules JSON
         run: python -m json.tool database.rules.json > /dev/null
+      - name: Validate Firebase CLI configuration JSON
+        run: python -m json.tool firebase.json > /dev/null
       - name: Check required pages and assets
         run: |
           test -s index.html
@@ -30,3 +37,10 @@ jobs:
           test -s firebase-config.js
           test -s style.css
           test -s experience.css
+          test -s exam-admin.html
+          test -s exam.html
+          test -s firebase.json
+          test -s exam-admin.js
+          test -s exam.css
+          test -s functions/package.json
+          test -s functions/index.js
