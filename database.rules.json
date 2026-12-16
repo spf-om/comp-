@@ -51,6 +51,12 @@
         ".write": "auth != null && auth.uid == $uid"
       }
     },
+    "examResults": {
+      "$code": {
+        ".read": "auth != null && ((auth.token.firebase.sign_in_provider == 'password' && root.child('rooms').child($code).child('ownerUid').val() == auth.uid) || (!root.child('rooms').child($code).child('ownerUid').exists() && auth.token.email == 'abdullahspf.911@gmail.com'))",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider == 'password' && ((root.child('rooms').child($code).child('ownerUid').val() == auth.uid) || (!root.child('rooms').child($code).child('ownerUid').exists() && auth.token.email == 'abdullahspf.911@gmail.com'))"
+      }
+    },
     "userRoles": {
       "$uid": {
         ".read": "auth != null && (auth.uid == $uid || root.child('userRoles').child(auth.uid).child('role').val() == 'system_admin' && root.child('userRoles').child(auth.uid).child('active').val() == true)",
