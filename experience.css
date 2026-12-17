@@ -459,3 +459,6 @@ input::placeholder,textarea::placeholder{color:#83a69e!important}
 
 /* Interactive exam mode */
 .grade-field{display:flex;align-items:center;gap:10px;margin-top:12px;color:#d7e7e3}.grade-field input{max-width:110px;margin:0}#resultPolicyWrap{margin-top:14px;padding:14px;border:1px solid #6ca99a55;border-radius:14px}#resultPolicyWrap[hidden],.grade-field[hidden]{display:none!important}.exam-live-state,.exam-result-preview{padding:20px;border:1px solid #6ca99a55;border-radius:18px;background:#0d2b35a8}.exam-result-preview{margin-top:16px}.exam-live-state p{color:#b3c9c6}.admin-page #fin{flex-wrap:wrap;justify-content:center}.admin-page #fin button{min-width:170px}@media(max-width:600px){.admin-page #fin{display:grid;grid-template-columns:1fr;width:100%}.admin-page #fin button{width:100%}}
+
+.exam-question-pause{max-width:680px;margin:26px auto 8px;padding:20px 24px;border:1px solid #d8b45a55;border-radius:18px;background:linear-gradient(135deg,#173f47,#1b4b50);color:#dcece7;font-size:clamp(15px,2vw,19px);line-height:1.9}
+.exam-question-pause p{margin:0}
